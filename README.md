@@ -12,47 +12,41 @@ Sole developer: Sondre Bjellås ([sondreb](https://github.com/sondreb)).
 
 ## Screenshots
 
-Real Angular web preview (`npm start`) at 1280×720. Synthetic **Ada Demo** data. Grok and Gemini are mocked — no live API keys.
+Captured in the Skuffen web preview with fictional contacts.
 
-![Empty people list in the Skuffen web preview](docs/media/screenshot-drawer.png)
+### People
 
-*Hero still. Real browser UI. Synthetic demo data. AI providers mocked.*
+![Eight contacts in the People gallery with tags, search and relationship filters](docs/media/screenshot-people.png)
 
-![New person form for Ada Demo in the People Drawer](docs/media/screenshot-person.png)
+### Notes and connections
 
-*Add a person. Real browser UI. Synthetic demo data. AI providers mocked.*
+![Anita Patel’s profile with book club notes and links to three people she knows](docs/media/screenshot-profile.png)
 
-![Review cards for researched facts, with Accept selected](docs/media/screenshot-research.png)
+### Relationship graph
 
-*Grok research, you accept. Real browser UI. Synthetic demo data. AI providers mocked. Nothing is written until you accept.*
+![Dark mode graph showing family, business and other connections between eight people](docs/media/screenshot-graph.png)
 
 ## Demos
 
-Short walkthroughs of the same real web preview. On-screen labels. Real browser UI, synthetic demo data, AI providers mocked. Click a still to play the clip.
+Select a screenshot to watch a walkthrough. The videos show an earlier interface and use simulated AI responses.
 
 <video src="https://github.com/sondreb/skuffen/releases/download/docs-media/01-what-is-skuffen.mp4" controls>
   <a href="https://github.com/sondreb/skuffen/blob/main/docs/media/01-what-is-skuffen.mp4">What is Skuffen</a>
 </video>
 
-[![What is Skuffen](docs/media/screenshot-drawer.png)](https://github.com/sondreb/skuffen/blob/main/docs/media/01-what-is-skuffen.mp4)
-
-*What is Skuffen. Real browser UI. Synthetic demo data. AI providers mocked.*
+[![Watch the introduction to Skuffen from the empty People view](docs/media/screenshot-drawer.png)](https://github.com/sondreb/skuffen/blob/main/docs/media/01-what-is-skuffen.mp4)
 
 <video src="https://github.com/sondreb/skuffen/releases/download/docs-media/02-add-person-and-place.mp4" controls>
   <a href="https://github.com/sondreb/skuffen/blob/main/docs/media/02-add-person-and-place.mp4">Add a person and a place</a>
 </video>
 
-[![Add a person and a place](docs/media/screenshot-person.png)](https://github.com/sondreb/skuffen/blob/main/docs/media/02-add-person-and-place.mp4)
-
-*Add a person and a place. Real browser UI. Synthetic demo data. AI providers mocked.*
+[![Watch how to add a person and pin a place](docs/media/screenshot-person.png)](https://github.com/sondreb/skuffen/blob/main/docs/media/02-add-person-and-place.mp4)
 
 <video src="https://github.com/sondreb/skuffen/releases/download/docs-media/03-grok-research-you-accept.mp4" controls>
   <a href="https://github.com/sondreb/skuffen/blob/main/docs/media/03-grok-research-you-accept.mp4">Grok research, you accept</a>
 </video>
 
-[![Grok research, you accept](docs/media/screenshot-research.png)](https://github.com/sondreb/skuffen/blob/main/docs/media/03-grok-research-you-accept.mp4)
-
-*Grok research, you accept. Real browser UI. Synthetic demo data. AI providers mocked.*
+[![Watch how to review and accept suggested facts on Ada Demo’s profile](docs/media/screenshot-research.png)](https://github.com/sondreb/skuffen/blob/main/docs/media/03-grok-research-you-accept.mp4)
 
 ## Stack
 
