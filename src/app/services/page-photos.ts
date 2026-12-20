@@ -3,6 +3,7 @@
  * research path. Suggestions only — Accept is the write. Never invent a face.
  */
 import type { FactSuggestion, PersonView, SuggestionSource } from "../models";
+import { isPublicHttpUrl } from "./research";
 
 export const MAX_PAGE_PHOTOS = 3;
 export const MAX_RESEARCH_PAGES = 5;
@@ -26,15 +27,6 @@ export type PhotoCandidate = {
   score: number;
   title: string;
 };
-
-export function isPublicHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
 
 export function normalizePhotoUrl(url: string): string {
   try {
@@ -254,6 +246,7 @@ export function photoFactsFromHtml(
       kind: "photo" as const,
       title: item.title,
       url: item.url,
+      sources: [{ resource: pageUrl }],
     }));
 }
 
@@ -265,13 +258,11 @@ export async function discoverPhotoFacts(
   const urls = uniqueHttpUrls(pages).filter(isLikelyHtmlPage).slice(0, MAX_RESEARCH_PAGES);
   const found: FactSuggestion[] = [];
   const seen = new Set<string>();
-  for (const page of urls) {
-    let html: string | null = null;
-    try {
-      html = await fetchHtml(page);
-    } catch {
-      html = null;
-    }
+  const contents = await Promise.all(urls.map(async (page) => {
+    try { return await fetchHtml(page); } catch { return null; }
+  }));
+  for (const [index, page] of urls.entries()) {
+    const html = contents[index];
     if (!html) continue;
     for (const fact of photoFactsFromHtml(html, page, {
       source: options?.source,

@@ -104,6 +104,9 @@ import {
   sniffImageMime,
 } from "./services/imagine";
 import {
+  isPublicHttpUrl,
+  checkedSuggestions,
+  sourcesForSuggestion,
   deleteProposedFact,
   dismissNameProposal,
   keepFetchedPhoto,
@@ -115,14 +118,13 @@ import {
   proposeNameResearch,
   provenanceForAcceptedSuggestion,
   readPublicPhotoBytes,
-  RESEARCH_NEEDS_PROVIDER,
   setAllFactsChecked,
   setFactChecked,
   showResearchEmptyState,
   skippedPhotosNotice,
   writesForAcceptedSuggestion,
 } from "./services/research";
-import { suggestionSourceLabel, visibleProvenanceLine } from "./services/provenance";
+import { visibleProvenanceLine } from "./services/provenance";
 import {
   applyPolishedTalkingPoints,
   buildLocalBrief,
@@ -189,6 +191,8 @@ import {
   collapseEquivalentSuggestions,
   equivalentSuggestionIds,
   searchPeople,
+  currentField,
+  newSuggestions,
   aboutText,
   noteText,
   otherPeopleForRelation,
@@ -347,6 +351,12 @@ export class AppComponent implements OnInit, OnDestroy {
   linkSlug = "";
   grokKey = "";
   geminiKey = "";
+  lookupHint = "";
+  lookupStatus = "";
+  searchedWeb = false;
+  profileChoice = "";
+  private lookupSlug: string | null = null;
+  readonly currentField = currentField;
   nameProposal: NameResearchProposal | null = null;
   researchRequestedWithoutProvider = false;
   mergeProposal: MergeProposal | null = null;
@@ -464,7 +474,6 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly pendingMemoryGroups = computed(() => groupPendingFacts(pendingFacts(this.memoryRows())));
   readonly followMemoryRows = computed(() => followRows(this.memoryRows()));
   readonly toldMemoryRows = computed(() => toldRows(this.memoryRows()));
-  readonly researchNeedsProvider = RESEARCH_NEEDS_PROVIDER;
   readonly captureNeedsProvider = CAPTURE_NEEDS_PROVIDER;
   readonly demoCaptureNote = DEMO_CAPTURE_NOTE;
   readonly timelineEmpty = TIMELINE_EMPTY;
@@ -670,7 +679,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.addingRelation = false;
     this.addingPlaceLink = false;
     this.tagDraft = "";
-    this.providers.clearSuggestions();
+    this.resetLookup();
     this.nameProposal = null;
     this.researchRequestedWithoutProvider = false;
     this.resetLocationDraft(person);
@@ -678,6 +687,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.people.selected()?.slug !== person.slug) return;
     if (this.follow.suggestionsFor(person.slug).length) {
       this.fact = "suggest";
+      this.lookupSlug = person.slug;
       this.checkAllVisibleSuggestions();
     }
   }
@@ -773,6 +783,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private async applyHistoricView(view: AppView): Promise<void> {
+    const fromProviders = this.panel === "providers";
     this.applyingHistory = true;
     try {
       this.menuOpen = false;
@@ -795,6 +806,7 @@ export class AppComponent implements OnInit, OnDestroy {
           this.tagDraft = "";
           this.resetLocationDraft(person);
           await this.people.select(person.slug);
+          if (fromProviders && this.lookupSlug === person.slug) this.fact = "suggest";
         } else {
           await this.people.select(null);
         }
@@ -926,7 +938,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.addingPlaceLink = false;
     this.tagDraft = "";
     this.closeImagePreview();
-    this.providers.clearSuggestions();
+    this.resetLookup();
     this.nameProposal = null;
     this.resetLocationDraft(null);
     this.openPeople();
@@ -934,6 +946,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   startCreate(): void {
     this.recordView(snapshotView({ panel: "create" }));
+    this.resetLookup();
     this.draft = blankDraft();
     this.showMore = false;
     this.notice = null;
@@ -1002,6 +1015,11 @@ export class AppComponent implements OnInit, OnDestroy {
   setFact(next: FactSurface): void {
     this.fact = this.fact === next ? "none" : next;
     this.notice = null;
+    if (this.fact === "suggest" && this.lookupSlug !== this.people.selected()?.slug) {
+      this.resetLookup();
+      this.lookupSlug = this.people.selected()?.slug ?? null;
+      this.checkAllVisibleSuggestions();
+    }
     if (this.fact === "note") this.focusSoon(() => this.noteField()?.nativeElement);
     if (this.fact === "pin") {
       this.resetLocationDraft(this.people.selected());
@@ -1583,71 +1601,113 @@ export class AppComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  private resetLookup(): void {
+    this.lookupHint = "";
+    this.lookupStatus = "";
+    this.searchedWeb = false;
+    this.lookupSlug = null;
+    this.profileChoice = "";
+    this.checkedSuggestionIds = new Set();
+    this.clearRejectedSuggestions();
+  }
+
+  lookupSources(item: FactSuggestion) {
+    return (item.sources ?? []).filter((link) => isPublicHttpUrl(link.resource)).map((link) => ({
+      url: link.resource, label: new URL(link.resource).hostname.replace(/^www\./, ""),
+    }));
+  }
+
+  private reportLookup(provider: string, count: number): string {
+    const prefix = this.demoMode ? "Demo results" : provider + " · Web searched";
+    return prefix + (count ? " · " + count + (count === 1 ? " new suggestion" : " new suggestions")
+      : " · No new details. Try a company, city or website.");
+  }
+
   async requestSuggestions(source: "ask" | "research"): Promise<void> {
     const person = this.people.selected();
     if (!person || this.suggestionTask || this.providers.busy()) return;
     this.fact = "suggest";
-    this.notice = null;
-    if (this.gateWithoutProvider("Connect Grok in Menu → Providers first.")) return;
-
+    this.notice = this.actionError = null;
+    this.lookupStatus = "";
+    this.lookupSlug = person.slug;
+    if (this.gateWithoutProvider("Connect Grok or Gemini in Menu → Providers first.")) return;
     this.suggestionTask = source;
     this.clearRejectedSuggestions();
     try {
-      const others = this.relationOthers(person.slug);
-      if (source === "ask") await this.providers.suggest(person, others);
-      else await this.providers.research(person, others);
-      await this.follow.storeResearch(person.slug, this.providers.suggestions(), {
-        source,
-        prompt: this.providers.lastPrompt() ?? undefined,
-      });
-      if (this.people.selected()?.slug !== person.slug) this.providers.clearSuggestions();
-      else if (this.panel === "none") this.checkAllVisibleSuggestions();
+      const result = await this.providers.lookup(person, source, this.lookupHint, this.relationOthers(person.slug));
+      const current = this.people.people().find((item) => item.slug === person.slug);
+      if (!current) return;
+      const items = newSuggestions(current, this.follow.suggestionsFor(person.slug), result.items);
+      await this.follow.storeResearch(person.slug, items, { source, prompt: result.prompt });
+      if (this.people.selected()?.slug !== person.slug) return;
+      if (source === "research") {
+        this.searchedWeb = true;
+        this.lookupStatus = this.reportLookup(result.provider, items.length);
+      } else if (!items.length) this.lookupStatus = "No new suggestions from this card.";
+      this.selectSuggestions(items, false, this.checkedSuggestionIds);
     } catch (error) {
-      this.actionError = error instanceof Error ? error.message : "Could not load suggestions.";
+      if (this.people.selected()?.slug === person.slug) {
+        this.actionError = error instanceof Error ? error.message : "Could not load suggestions.";
+      }
     } finally {
       this.suggestionTask = null;
+      this.cdr.markForCheck();
     }
   }
 
-  /** Research from Add person only. The left-pane field is a local filter. */
-  researchDraftName(): void {
-    const name = this.draft.title.trim();
-    if (!name) return;
-    void this.researchName(name);
+  matchingDraft(): PersonView | undefined {
+    const name = this.draft.title.trim().toLowerCase();
+    return name ? this.people.people().find((item) => item.title.trim().toLowerCase() === name) : undefined;
   }
 
-  async researchName(name: string): Promise<void> {
-    const q = name.trim();
-    if (!q) return;
-    this.notice = null;
-    this.actionError = null;
+  async researchExisting(person: PersonView): Promise<void> {
+    const hint = this.lookupHint;
+    await this.open(person);
+    if (this.people.selected()?.slug !== person.slug) return;
+    this.fact = "suggest";
+    this.lookupSlug = person.slug;
+    this.lookupHint = hint;
+    this.cdr.markForCheck();
+  }
+
+  async researchDraftName(): Promise<void> {
+    const draft = this.draft;
+    const name = draft.title.trim();
+    if (!name || this.providers.busy() || this.savingPerson) return;
+    this.notice = this.actionError = null;
+    this.lookupStatus = "";
     this.menuOpen = false;
-    this.recordView(snapshotView({ panel: "propose" }));
+    if (this.panel !== "propose") this.recordView(snapshotView({ panel: "propose" }));
     this.panel = "propose";
     this.people.selected.set(null);
     this.nameProposal = null;
-    if (
-      this.gateWithoutProvider(
-        "Connect Grok in Menu → Providers first. There is no Skuffen cloud account.",
-      )
-    ) {
-      return;
-    }
-    const suggestions = await this.providers.researchName(q);
-    this.nameProposal = proposeNameResearch(q, suggestions);
+    if (this.gateWithoutProvider("Connect Grok or Gemini in Menu → Providers first.")) return;
     try {
-      await this.follow.storeResearch(
-        "",
-        this.nameProposal.facts.map((fact) => fact.suggestion),
-        {
-          source: "research",
-          query: q,
-          prompt: this.providers.lastPrompt() ?? undefined,
-        },
-      );
+      const result = await this.providers.lookup(name, "research", this.lookupHint);
+      if (this.panel !== "propose" || this.draft !== draft || draft.title.trim() !== name) return;
+      const items = collapseEquivalentSuggestions(result.items).filter((item) =>
+        !item.field || draft[item.field].trim() !== item.value?.trim());
+      this.lookupStatus = this.reportLookup(result.provider, items.length);
+      if (!items.length) return;
+      this.nameProposal = {
+        query: name,
+        facts: items.map((suggestion) => ({
+          id: suggestion.id,
+          suggestion,
+          checked: !suggestion.field || !draft[suggestion.field].trim(),
+        })),
+      };
+      await this.follow.storeResearch("", items, { source: "research", query: name, prompt: result.prompt });
     } catch (error) {
-      this.actionError = nameAcceptErrorMessage(error);
+      if (this.panel === "propose" && this.draft === draft) this.actionError = nameAcceptErrorMessage(error);
+    } finally {
+      this.cdr.markForCheck();
     }
+  }
+
+  refineLookup(): void {
+    this.dismissProposal();
+    void this.historyBack();
   }
 
   toggleProposalFact(id: string, checked: boolean): void {
@@ -1662,7 +1722,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
   deleteProposalFact(id: string): void {
     if (!this.nameProposal) return;
+    this.lookupStatus = "";
     this.nameProposal = deleteProposedFact(this.nameProposal, id);
+    void this.follow.rejectSuggestion(id);
   }
 
   dismissProposal(): void {
@@ -1673,16 +1735,12 @@ export class AppComponent implements OnInit, OnDestroy {
     this.actionError = null;
     this.researchRequestedWithoutProvider = false;
     void dismissNameProposal();
-    if (pending) {
-      for (const fact of pending.facts) {
-        void this.follow.rejectSuggestion(fact.id);
-      }
-    }
+    if (pending) void this.follow.removeSuggestions(pending.facts.map((fact) => fact.id));
   }
 
   async acceptNameProposal(): Promise<void> {
     const pending = this.nameProposal;
-    if (!pending) return;
+    if (!pending || this.savingPerson) return;
     const plan = planAcceptedNameProposal(pending);
     if (!plan) {
       this.actionError = "Check at least one fact, then Accept selected.";
@@ -1690,25 +1748,24 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     this.actionError = null;
     this.notice = null;
-    const generatedBy = this.providers.actorForActive();
+    const accepted = checkedSuggestions(pending);
+    const generatedBy = accepted.find((item) => item.generatedBy)?.generatedBy ?? this.providers.actorForActive();
+    const sources = accepted.filter((item) => item.kind === "field").flatMap(sourcesForSuggestion);
+    this.savingPerson = true;
     let created: PersonView | null = null;
     try {
-      created = await this.people.createPerson({ ...plan.person, generatedBy });
-      try {
-        await this.follow.attachNameProposal(pending.query, created.slug);
-      } catch {
-        /* Card write already happened. Leftover empty-slug facts still accept by id. */
-      }
+      created = await this.people.createPerson({ ...this.draft, ...plan.person, generatedBy, sources });
       const skippedPhotos = await this.applyExtras(created.slug, plan.extras, generatedBy);
-      for (const fact of pending.facts) {
-        await this.follow.acceptLocalOnly(fact.id);
-      }
+      await this.follow.removeSuggestions(pending.facts.map((fact) => fact.id));
       await this.openAcceptedNameCard(created, skippedPhotosNotice(skippedPhotos));
     } catch (error) {
       this.actionError = nameAcceptErrorMessage(error);
       if (created) {
         await this.openAcceptedNameCard(created, null);
       }
+    } finally {
+      this.savingPerson = false;
+      this.cdr.markForCheck();
     }
   }
 
@@ -1717,10 +1774,13 @@ export class AppComponent implements OnInit, OnDestroy {
     this.panel = "none";
     this.menuOpen = false;
     this.fact = "none";
-    this.query.set("");
+    this.clearFilters();
+    this.resetLookup();
     this.researchRequestedWithoutProvider = false;
     this.notice = photoNotice;
     await this.people.select(created.slug);
+    this.replaceHistoryTip();
+    this.offerMergeIfNeeded(true);
   }
 
   photoPreviewUrl(suggestion: FactSuggestion): string | null {
@@ -1959,13 +2019,14 @@ export class AppComponent implements OnInit, OnDestroy {
     const generatedBy = this.providers.actorForActive();
     const skipped = await this.applyExtras(person.slug, [suggestion], generatedBy);
     if (skipped) {
-      this.notice = "That photo could not be fetched. Nothing else was skipped.";
+      this.notice = "Photo download failed. Select it again to retry.";
+      this.toggleSuggestionCheck(suggestion.id, false);
+      return;
     }
     const twins = equivalentSuggestionIds(this.suggestionPool(), suggestion);
     const next = new Set(this.checkedSuggestionIds);
     this.rejectedSuggestionIds.update((ids) => new Set([...ids, ...twins]));
     for (const id of twins) {
-      this.providers.reject(id);
       next.delete(id);
       await this.follow.acceptLocalOnly(id);
     }
@@ -1982,27 +2043,30 @@ export class AppComponent implements OnInit, OnDestroy {
       const key = relationOfferKey(item);
       return !key || !rejectedKeys.has(key);
     });
+    this.notice = this.actionError = null;
     this.suggestionTask = "saving";
     try {
       for (const item of selected) {
         if (this.people.selected()?.slug !== slug) break;
         await this.accept(item);
       }
+      if (this.people.selected()?.slug === slug) this.lookupStatus = this.notice ? "" : "Changes saved";
     } catch (error) {
       this.actionError = error instanceof Error ? error.message : "Could not save suggestions.";
     } finally {
       this.suggestionTask = null;
+      this.cdr.markForCheck();
     }
   }
 
   reject(suggestion: FactSuggestion): void {
+    if (this.searchedWeb && this.lookupStatus) this.lookupStatus = "";
     const twins = equivalentSuggestionIds(this.suggestionPool(), suggestion);
     const key = relationOfferKey(suggestion);
     this.rejectedSuggestionIds.update((ids) => new Set([...ids, ...twins]));
     if (key) this.rejectedRelationKeys.update((keys) => new Set([...keys, key]));
     const next = new Set(this.checkedSuggestionIds);
     for (const id of twins) {
-      this.providers.reject(id);
       next.delete(id);
       void this.follow.rejectSuggestion(id);
     }
@@ -2011,6 +2075,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   toggleSuggestionCheck(id: string, checked: boolean): void {
     const target = this.suggestionPool().find((item) => item.id === id);
+    if (checked && target?.kind === "field") {
+      this.selectSuggestions([target], true, this.checkedSuggestionIds);
+      return;
+    }
     const twins = target ? equivalentSuggestionIds(this.suggestionPool(), target) : [id];
     const next = new Set(this.checkedSuggestionIds);
     for (const twin of twins) {
@@ -2022,9 +2090,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private suggestionPool(): FactSuggestion[] {
     const slug = this.people.selected()?.slug;
-    const live = this.providers.suggestions();
-    const stored = slug ? this.follow.suggestionsFor(slug) : [];
-    return [...live, ...stored];
+    return slug ? this.follow.suggestionsFor(slug) : [];
   }
 
   private clearRejectedSuggestions(): void {
@@ -2033,7 +2099,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   selectAllVisibleSuggestions(checked: boolean): void {
-    if (checked) this.checkAllVisibleSuggestions();
+    if (checked) this.checkAllVisibleSuggestions(true);
     else this.checkedSuggestionIds = new Set();
   }
 
@@ -2046,8 +2112,25 @@ export class AppComponent implements OnInit, OnDestroy {
     return this.visibleSuggestions().some((item) => this.checkedSuggestionIds.has(item.id));
   }
 
-  private checkAllVisibleSuggestions(): void {
-    this.checkedSuggestionIds = new Set(this.visibleSuggestions().map((item) => item.id));
+  private checkAllVisibleSuggestions(includeChanges = false): void {
+    this.selectSuggestions(this.visibleSuggestions(), includeChanges, new Set());
+  }
+
+  /** A single-valued field can have competing proposals from separate searches. */
+  private selectSuggestions(items: FactSuggestion[], explicit: boolean, initial: Set<string>): void {
+    const person = this.people.selected();
+    if (!person) return;
+    const selected = new Set(initial);
+    const pool = this.suggestionPool();
+    for (const item of items) {
+      if (item.kind === "field") {
+        const alternatives = pool.filter((other) => other.field === item.field && other.id !== item.id);
+        if (!explicit && (currentField(person, item) || alternatives.length)) continue;
+        for (const other of alternatives) selected.delete(other.id);
+      }
+      selected.add(item.id);
+    }
+    this.checkedSuggestionIds = selected;
   }
 
   async clearContact(field: "email" | "phone"): Promise<void> {
@@ -2068,9 +2151,10 @@ export class AppComponent implements OnInit, OnDestroy {
     await this.people.removePhoto(person.slug, photo);
   }
 
-  private async applyExtras(slug: string, extras: FactSuggestion[], generatedBy: string): Promise<number> {
+  private async applyExtras(slug: string, extras: FactSuggestion[], fallbackActor: string): Promise<number> {
     let skippedPhotos = 0;
     for (const extra of extras) {
+      const generatedBy = extra.generatedBy ?? fallbackActor;
       const write = writesForAcceptedSuggestion(slug, extra);
       const provenance = provenanceForAcceptedSuggestion(extra, generatedBy);
       if (write.type === "photo") {
@@ -2090,6 +2174,7 @@ export class AppComponent implements OnInit, OnDestroy {
           generatedBy,
           {
             asProfileIfEmpty: true,
+            asProfile: this.profileChoice === extra.id,
             sources: provenance.sources,
             staleAfter: provenance.staleAfter,
           },
@@ -2132,10 +2217,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
   provenanceLine(value?: FactProvenanceView | null): string {
     return visibleProvenanceLine(value);
-  }
-
-  sourceLabel(suggestion: FactSuggestion): string {
-    return suggestionSourceLabel(suggestion);
   }
 
   openProviders(): void {
@@ -2691,8 +2772,8 @@ export class AppComponent implements OnInit, OnDestroy {
     const proposal = proposeNameResearch(row.query, [row.suggestion]);
     const plan = planAcceptedNameProposal(proposal);
     if (!plan) return;
-    const generatedBy = this.providers.actorForActive();
-    const created = await this.people.createPerson({ ...plan.person, generatedBy });
+    const generatedBy = row.suggestion.generatedBy ?? this.providers.actorForActive();
+    const created = await this.people.createPerson({ ...plan.person, generatedBy, sources: sourcesForSuggestion(row.suggestion) });
     await this.applyExtras(created.slug, plan.extras, generatedBy);
     await this.follow.acceptLocalOnly(row.suggestion.id);
   }
@@ -2713,8 +2794,10 @@ export class AppComponent implements OnInit, OnDestroy {
     );
     const plan = planAcceptedNameProposal(proposal);
     if (!plan) return;
-    const generatedBy = this.providers.actorForActive();
-    const created = await this.people.createPerson({ ...plan.person, generatedBy });
+    const facts = selected.map((entry) => entry.suggestion);
+    const generatedBy = facts.find((item) => item.generatedBy)?.generatedBy ?? this.providers.actorForActive();
+    const sources = facts.filter((item) => item.kind === "field").flatMap(sourcesForSuggestion);
+    const created = await this.people.createPerson({ ...plan.person, generatedBy, sources });
     await this.applyExtras(created.slug, plan.extras, generatedBy);
     for (const fact of selected) {
       await this.follow.acceptLocalOnly(fact.id);
@@ -2724,7 +2807,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
   async dismissMemoryGroup(group: PendingMemoryGroup): Promise<void> {
     for (const fact of group.facts) {
-      this.providers.reject(fact.id);
       const next = new Set(this.checkedSuggestionIds);
       next.delete(fact.id);
       this.checkedSuggestionIds = next;

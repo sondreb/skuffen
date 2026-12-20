@@ -14,9 +14,9 @@ test("Grok research proposes, user Accepts", async ({ demoPage: page }) => {
   await expect(page.getByText("Public park mention (demo)")).toBeVisible();
   await expect(page.getByText(/Synthetic Grok proposal for Ada Demo/)).toBeVisible();
   const offers = page.locator(".suggest .offers");
-  await expect(offers.getByText("ada.demo@example.invalid")).toBeVisible();
+  await expect(offers.getByText("ada.demo@example.invalid")).toHaveCount(0);
   await expect(offers.getByText("+1 555 0100")).toBeVisible();
-  await expect(offers.getByText("field · email")).toBeVisible();
+  await expect(offers.getByText("field · email")).toHaveCount(0);
   await expect(offers.getByText("field · phone")).toBeVisible();
   await expect(offers.getByText("Public portrait (demo)")).toBeVisible();
   const preview = offers.locator("[data-photo-preview]");

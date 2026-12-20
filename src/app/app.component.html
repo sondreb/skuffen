@@ -1375,12 +1375,6 @@
         <form ngNoForm class="sheet card-form" data-create-form (submit)="$event.preventDefault(); saveDraft()">
           <header class="sheet-head">
             <h1>{{ panel === "create" ? "Add person" : "Edit person" }}</h1>
-            @if (panel === "create") {
-              <button mat-button type="button" data-ai-search (click)="researchDraftName()"
-                [disabled]="!draft.title.trim() || providers.busy()" [attr.data-demo]="demoMode ? 'ai-search' : null">
-                <app-icon name="spark" /> {{ providers.busy() ? "Searching…" : "AI Powered Search" }}
-              </button>
-            }
           </header>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Name</mat-label>
@@ -1419,6 +1413,32 @@
           } @else {
             <button mat-button class="more-toggle" type="button" data-create-more (click)="showMore = true"><app-icon name="down" /> More details</button>
           }
+          @if (panel === "create") {
+            <div class="lookup">
+              @if (matchingDraft(); as existing) {
+                <button mat-button type="button" (click)="researchExisting(existing)">Research existing {{ existing.title }}</button>
+              }
+              <div class="lookup-heading">
+                <app-icon name="spark" /> Find details &amp; photos
+                @if (demoMode) {
+                  <small>Offline demo</small>
+                } @else if (activeProvider()) {
+                  <small>via {{ providerLabel() }}</small>
+                } @else {
+                  <button mat-button type="button" (click)="openProviders()">Connect provider</button>
+                }
+              </div>
+              <div class="lookup-row">
+                <input type="text" aria-label="Search hint" placeholder="Company, city or website"
+                  [(ngModel)]="lookupHint" maxlength="240" autocomplete="off"
+                  (keydown.enter)="$event.preventDefault(); researchDraftName()" />
+                <button mat-stroked-button type="button" data-ai-search (click)="researchDraftName()"
+                  [disabled]="!draft.title.trim() || providers.busy() || savingPerson" [attr.data-demo]="demoMode ? 'ai-search' : null">
+                  Search web
+                </button>
+              </div>
+            </div>
+          }
           <div class="row create-actions">
             <button
               mat-flat-button
@@ -1429,6 +1449,7 @@
               {{ panel === "create" ? "Add person" : "Save" }}
             </button>
             <button mat-button type="button" (click)="leaveSheet()">Cancel</button>
+            @if (panel === "create") { <small class="local-label">Saves locally without searching</small> }
           </div>
         </form>
       } @else if (panel === "propose") {
@@ -1438,7 +1459,7 @@
               <p class="kicker">Proposed card — not saved yet</p>
               <h1>{{ nameProposal?.query || draft.title }}</h1>
             </div>
-            <button mat-button type="button" (click)="dismissProposal()">Dismiss</button>
+            <button mat-button type="button" [disabled]="savingPerson" (click)="dismissProposal()">Dismiss</button>
           </header>
           @if (actionError) {
             <p class="error">{{ actionError }}</p>
@@ -1446,20 +1467,27 @@
           @if (notice) {
             <p class="notice">{{ notice }}</p>
           }
-          @if (providers.error()) {
-            <p class="error">{{ providers.error() }}</p>
+          @if (!providers.busy()) {
+            <div class="row lookup-feedback">
+              @if (lookupStatus) { <span role="status">{{ lookupStatus }}</span> }
+              <button mat-button type="button" (click)="refineLookup()" [disabled]="savingPerson">Edit search</button>
+              @if (!nameProposal && activeProvider()) {
+                <button mat-stroked-button type="button" (click)="researchDraftName()">Search with {{ providerLabel() }}</button>
+              }
+            </div>
           }
           @if (providers.busy() && !nameProposal) {
-            <p class="whisper">Searching public sources…</p>
+            <p class="lookup-progress" role="status">{{ demoMode ? "Loading demo…" : "Searching the web with " + providerLabel() + "…" }}</p>
           } @else if (showProposeEmpty()) {
             <div class="research-empty" data-research-empty>
-              <p class="whisper">{{ researchNeedsProvider }}</p>
+              <button mat-stroked-button type="button" (click)="openProviders()">Connect Grok or Gemini</button>
               <p class="whisper">Nothing is written until you accept.</p>
             </div>
           } @else if (nameProposal) {
             <label class="follow-line">
               <input
                 type="checkbox"
+                [disabled]="savingPerson"
                 [ngModel]="allProposalChecked()"
                 (ngModelChange)="selectAllProposalFacts($event)"
               />
@@ -1471,6 +1499,7 @@
                   <label class="follow-line">
                     <input
                       type="checkbox"
+                      [disabled]="savingPerson"
                       [ngModel]="fact.checked"
                       (ngModelChange)="toggleProposalFact(fact.id, $event)"
                     />
@@ -1481,8 +1510,11 @@
                         @if (fact.suggestion.field) {
                           · {{ fact.suggestion.field }}
                         }
-                        @if (sourceLabel(fact.suggestion); as cited) {
-                          · {{ cited }}
+                        @for (link of lookupSources(fact.suggestion); track $index) {
+                          · <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+                        }
+                        @if (fact.suggestion.field && draft[fact.suggestion.field] !== fact.suggestion.value && draft[fact.suggestion.field]; as previous) {
+                          <span class="current-value">Current · {{ previous }}</span>
                         }
                       </small>
                       @if (photoPreviewUrl(fact.suggestion); as preview) {
@@ -1499,7 +1531,14 @@
                       }
                     </span>
                   </label>
-                  <button mat-button type="button" (click)="deleteProposalFact(fact.id)">Delete</button>
+                  <button mat-button type="button" [disabled]="savingPerson" (click)="deleteProposalFact(fact.id)">Delete</button>
+                  @if (fact.suggestion.kind === "photo" && fact.checked) {
+                    <label class="follow-line profile-choice">
+                      <input type="checkbox" [disabled]="savingPerson" [ngModel]="profileChoice === fact.id"
+                        (ngModelChange)="profileChoice = $event ? fact.id : ''" />
+                      Use as profile photo
+                    </label>
+                  }
                 </article>
               }
             </div>
@@ -1510,11 +1549,11 @@
               <button mat-flat-button
                 type="button"
                 (click)="acceptNameProposal()"
-                [disabled]="!proposalHasChecked() || providers.busy()"
+                [disabled]="!proposalHasChecked() || providers.busy() || savingPerson"
               >
                 Accept selected
               </button>
-              <button mat-button type="button" (click)="dismissProposal()">Reject</button>
+              <button mat-button type="button" [disabled]="savingPerson" (click)="dismissProposal()">Reject</button>
             </div>
           }
         </section>
@@ -1869,7 +1908,7 @@
                 <app-icon name="pin" />Pin
               </button>
               <button type="button" [attr.aria-pressed]="fact === 'suggest'" (click)="setFact('suggest')" [attr.data-demo]="demoMode ? 'suggest' : null">
-                <app-icon name="spark" />Suggest
+                <app-icon name="spark" />Research
               </button>
               <button type="button" (click)="openBrief(person.slug)" [attr.data-demo]="demoMode ? 'brief' : null">
                 <app-icon name="brief" />Brief
@@ -1993,23 +2032,22 @@
               </form>
             } @else if (fact === "suggest") {
               <div class="surface suggest">
-                <div class="row">
-                  <button mat-stroked-button
-                    type="button"
-                    (click)="requestSuggestions('ask')"
-                    [disabled]="!!suggestionTask || providers.busy()"
-                    [attr.data-demo]="demoMode ? 'suggest-facts' : null"
-                  >
-                    {{ suggestionTask === 'ask' ? "Loading…" : "Suggest facts" }}
+                <div class="lookup-row">
+                  <input type="text" aria-label="Search hint" placeholder="Company, city or website"
+                    [(ngModel)]="lookupHint" maxlength="240" autocomplete="off" [disabled]="!!suggestionTask"
+                    (keydown.enter)="$event.preventDefault(); requestSuggestions('research')" />
+                  <button mat-flat-button type="button" (click)="requestSuggestions('research')"
+                    [disabled]="!!suggestionTask || providers.busy()" [attr.data-demo]="demoMode ? 'research' : null">
+                    <app-icon name="spark" />
+                    {{ suggestionTask === "research" ? "Searching…" : searchedWeb ? "Search again" : "Search web" }}
                   </button>
-                  <button mat-flat-button
-                    type="button"
-                    (click)="requestSuggestions('research')"
-                    [disabled]="!!suggestionTask || providers.busy()"
-                    [attr.data-demo]="demoMode ? 'research' : null"
-                  >
-                    {{ suggestionTask === 'research' ? "Searching…" : "Research with " + providerLabel() }}
-                  </button>
+                </div>
+                <div class="row lookup-tools">
+                  @if (demoMode) {
+                    <span class="whisper">Offline demo</span>
+                  } @else if (!activeProvider()) {
+                    <button mat-button type="button" (click)="openProviders()">Connect provider</button>
+                  }
                   @if (bothProviders()) {
                     <div class="provider-switch">
                       <button mat-stroked-button type="button" [class.on]="activeProvider() === 'grok'" (click)="chooseProvider('grok')">
@@ -2022,15 +2060,15 @@
                   } @else if (activeProvider()) {
                     <span class="whisper">via {{ providerLabel() }}</span>
                   }
+                  <button mat-button type="button" (click)="requestSuggestions('ask')"
+                    [disabled]="!!suggestionTask || providers.busy()" [attr.data-demo]="demoMode ? 'suggest-facts' : null">
+                    Suggest from card
+                  </button>
+                  <label class="follow-line">
+                    <input type="checkbox" [ngModel]="!!selectedFollow()" (ngModelChange)="toggleFollow($event)" />
+                    Follow this person
+                  </label>
                 </div>
-                <label class="follow-line">
-                  <input
-                    type="checkbox"
-                    [ngModel]="!!selectedFollow()"
-                    (ngModelChange)="toggleFollow($event)"
-                  />
-                  Follow this person
-                </label>
                 @if (selectedFollow(); as watched) {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>Interval</mat-label>
@@ -2048,11 +2086,9 @@
                     }
                   </p>
                 }
-                @if (providers.error()) {
-                  <p class="error">{{ providers.error() }}</p>
-                }
+                @if (lookupStatus) { <div class="lookup-feedback" role="status">{{ lookupStatus }}</div> }
                 @if (suggestionTask === "ask" || suggestionTask === "research") {
-                  <p role="status" class="whisper">Updating suggestions…</p>
+                  <p role="status" class="lookup-progress">{{ demoMode ? "Loading demo…" : suggestionTask === "research" ? "Searching the web with " + providerLabel() + "…" : "Reviewing card…" }}</p>
                 } @else if (visibleSuggestions().length) {
                   <p class="whisper" role="status">{{ suggestionTask === "saving" ? "Saving selected facts…" : "Nothing is written until you accept." }}</p>
                   <label class="follow-line">
@@ -2085,8 +2121,11 @@
                               @if (item.field) {
                                 · {{ item.field }}
                               }
-                              @if (sourceLabel(item); as cited) {
-                                · {{ cited }}
+                              @for (link of lookupSources(item); track $index) {
+                                · <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+                              }
+                              @if (currentField(person, item); as previous) {
+                                <span class="current-value">Current · {{ previous }}</span>
                               }
                             </small>
                             @if (photoPreviewUrl(item); as preview) {
@@ -2104,6 +2143,13 @@
                           </span>
                         </label>
                         <button mat-button type="button" [disabled]="!!suggestionTask" (click)="reject(item)">Delete</button>
+                        @if (item.kind === "photo" && checkedSuggestionIds.has(item.id)) {
+                          <label class="follow-line profile-choice">
+                            <input type="checkbox" [disabled]="!!suggestionTask" [ngModel]="profileChoice === item.id"
+                              (ngModelChange)="profileChoice = $event ? item.id : ''" />
+                            Use as profile photo
+                          </label>
+                        }
                       </article>
                     }
                   </div>
@@ -2119,10 +2165,10 @@
                   </div>
                 } @else if (showSuggestEmpty()) {
                   <div class="research-empty" data-research-empty>
-                    <p class="whisper">{{ researchNeedsProvider }}</p>
+                    <button mat-stroked-button type="button" (click)="openProviders()">Connect Grok or Gemini</button>
                     <p class="whisper">Nothing is written until you accept.</p>
                   </div>
-                } @else if (!providers.busy()) {
+                } @else if (!providers.busy() && !lookupStatus && !actionError) {
                   <p class="whisper">No proposals yet.</p>
                 }
               </div>

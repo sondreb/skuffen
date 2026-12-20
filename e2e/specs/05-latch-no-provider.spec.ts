@@ -23,7 +23,7 @@ test("no-provider research opens Menu, dismiss recovers the page", async ({ demo
   await startNameResearch(page, "Ada Lovelace");
 
   await expectMenuOpen(page);
-  await expect(page.getByText(/Connect Grok in Menu/)).toBeVisible();
+  await expect(page.getByText(/Connect Grok or Gemini in Menu/)).toBeVisible();
 
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expectMenuClosed(page);
@@ -63,10 +63,10 @@ test("no-provider research opens Menu, dismiss recovers the page", async ({ demo
   await page.locator(".card-form").getByRole("button", { name: "Add person" }).click();
   await expect(page.getByRole("heading", { name: "Ada Demo" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Suggest" }).click();
-  await page.getByRole("button", { name: "Suggest facts" }).click();
+  await page.getByRole("button", { name: "Research", exact: true }).click();
+  await page.getByRole("button", { name: "Suggest from card" }).click();
   await expectMenuOpen(page);
-  await expect(page.getByText("Connect Grok in Menu → Providers first.")).toBeVisible();
+  await expect(page.getByText("Connect Grok or Gemini in Menu → Providers first.")).toBeVisible();
 
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expectMenuClosed(page);

@@ -115,3 +115,59 @@
   .card-tabs button { min-width: auto; padding: 0 8px; }
   .card-tabs { gap: 4px; }
 }
+
+/* Research is opt-in. The form's ordinary submit always stays local. */
+.lookup {
+  padding: 16px;
+  background: var(--accent-wash);
+  border-radius: 14px;
+  margin-bottom: 20px;
+}
+.lookup-heading, .lookup-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lookup-heading { font-weight: 600; margin-bottom: 12px; }
+.lookup-heading app-icon, .fact-offer a { color: var(--accent); }
+.lookup-heading button, .lookup-heading small { margin-inline-start: auto; }
+.local-label { margin-inline-end: auto; }
+.lookup-heading small, .local-label, .current-value { font-weight: 400; color: var(--mute); }
+.lookup-row input {
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  padding: 11px 12px;
+  min-width: 0;
+  flex: 1 1 235px;
+}
+.lookup-row button { flex: 0 0 auto; }
+.lookup .lookup-row button:not(:disabled) { color: var(--accent); background: var(--surface); }
+.lookup-tools { margin-top: 10px; gap: 12px; }
+.lookup-tools .follow-line { margin: 0 0 0 auto; }
+.lookup-feedback, .lookup-progress { color: var(--accent); font-size: 14px; margin: 14px 0; }
+.lookup-feedback span { margin-right: auto; }
+.lookup-progress::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 10px;
+  border: 2px solid;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lookup-progress::before { animation: looking 1s linear infinite; }
+  @keyframes looking { to { transform: rotate(360deg); } }
+}
+.suggest .offers { margin-bottom: 16px; }
+.fact-offer { grid-template-columns: minmax(0, 1fr) auto; overflow-wrap: anywhere; }
+.fact-offer .follow-line span { min-width: 0; }
+.fact-offer .profile-choice { margin-left: 24px; font-size: 14px; }
+.current-value { margin-block: 4px; }
+@media (max-width: 600px) {
+  .lookup-row button { flex: 1 1 auto; }
+  .lookup-tools .follow-line { margin-left: 0; }
+  .local-label { width: 100%; text-align: end; }
+}

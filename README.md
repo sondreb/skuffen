@@ -252,9 +252,13 @@ There is no Skuffen password, no Skuffen account, and no cloud KMS. Tokens never
 
 ## Research and Follow
 
-From a person, **Research with Grok** (or Gemini if you chose it) searches public web info. Results are suggestions. Nothing is written to the OKF bundle until you **Accept** — same gate as v1 Ask.
+**Add person** saves locally. For a web lookup, connect Grok or Gemini in **Menu → Providers**, enter a name, and choose **Search web** before saving. Add a company, city or website to narrow the search.
 
-**Follow** is a local scheduler in the desktop app. Pick a per-person interval (daily, weekly, monthly). While Skuffen is open it re-runs that person’s public search and proposes new facts. It never auto-writes, never auto-sends messages, and never uploads the people-graph. The prompt includes only that person.
+On an existing card, open **Research → Search web**. Use **Search again** to check for updates. Review the linked sources and photos, then choose **Accept selected**. Existing values stay unchecked when a replacement is proposed. Choose **Use as profile photo** to replace the portrait and keep the previous photo in the gallery.
+
+Web search sends the name, optional hint and saved public profile links to the selected provider. Skuffen may also load pages and image previews directly. **Suggest from card** sends that card’s details and notes to the provider without requesting a web search. Demo mode uses fictional results.
+
+**Follow this person** checks for updates daily, weekly or monthly while the desktop app is running. It uses the name and saved profile links. You review any changes before they reach the card.
 
 Follow schedules and pending proposals live in local app settings, not in the OKF bundle. Menu → **Memory** lists that inspectable store: research suggestions, follow schedules, pending facts, and a deletable log of what the model was told. Public web is treated as hostile until you Accept. Accepted facts keep a quiet receipt on the card (`generated` from Grok or Gemini, `verified` from you, optional `sources` and `stale_after`). Nothing durable is written to the OKF bundle without Accept. Tokens stay in the OS credential store — never `localStorage`, never OKF.
 

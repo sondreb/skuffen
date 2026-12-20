@@ -318,6 +318,7 @@ async function fetchPublicHtmlText(url: string): Promise<string | null> {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(7000),
       redirect: "follow",
       credentials: "omit",
       headers: { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8" },
@@ -344,7 +345,7 @@ async function fetchPublicPhotoBytes(url: string): Promise<Uint8Array | null> {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-    const response = await fetch(url, { redirect: "follow", credentials: "omit" });
+    const response = await fetch(url, { redirect: "follow", credentials: "omit", signal: AbortSignal.timeout(15000) });
     if (!response.ok) return null;
     const type = response.headers.get("content-type") ?? "";
     if (type && !type.startsWith("image/") && !type.startsWith("application/octet-stream")) {

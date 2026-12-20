@@ -43,7 +43,6 @@ import {
   type CaptureItem,
 } from "./capture";
 import {
-  RESEARCH_SYSTEM,
   buildNameResearchPrompt,
   buildResearchPrompt,
   extractModelText,
@@ -70,6 +69,7 @@ import {
 const GROK_API_KEY = GROK_API_KEY_SECRET_KEY;
 const GROK_OAUTH = GROK_OAUTH_SECRET_KEY;
 const GEMINI_API_KEY = "gemini_api_key";
+const WEB_MODELS = { grok: "grok-4.7", gemini: "gemini-3.5-flash-lite" };
 const GROK_MODEL = "grok-4-latest";
 const GEMINI_MODEL = "gemini-2.5-flash";
 
@@ -85,7 +85,6 @@ export class ProvidersService {
   readonly signingIn = signal(false);
   readonly devicePending = signal<GrokDevicePending | null>(null);
   readonly error = signal<string | null>(null);
-  readonly suggestions = signal<FactSuggestion[]>([]);
   readonly lastPrompt = signal<string | null>(null);
 
   constructor(private readonly io: IoService) {}
@@ -196,37 +195,39 @@ export class ProvidersService {
     throw new Error("Grok sign-in expired. Try again.");
   }
 
-  async suggest(person: PersonView, others: Array<{ slug: string; title: string }> = []): Promise<void> {
-    if (isDemoMode()) {
-      await this.applyDemoResearch("ask", person.title, demoResearchSuggestions("ask", others));
-      return;
-    }
-    await this.runPrompt(person, "ask", false);
-  }
-
-  async research(person: PersonView, others: Array<{ slug: string; title: string }> = []): Promise<void> {
-    if (isDemoMode()) {
-      await this.applyDemoResearch("research", person.title, demoResearchSuggestions("research", others));
-      return;
-    }
-    await this.runPrompt(person, "research", true);
-  }
-
-  /** `?demo=1` only — paints a fake proposal panel. No keys, no network. */
-  async applyDemoResearch(
-    source: SuggestionSource = "research",
-    personTitle = "Ada Demo",
-    items = demoResearchSuggestions(source),
-  ): Promise<FactSuggestion[]> {
+  /** Keep results scoped to the initiating lookup, even if the selected card changes. */
+  async lookup(
+    subject: PersonView | string,
+    source: "ask" | "research",
+    hint: string,
+    others: Array<{ slug: string; title: string }> = [],
+  ) {
+    const person = typeof subject === "string" ? null : subject;
+    const name = typeof subject === "string" ? subject.trim() : subject.title;
     this.busy.set(true);
     this.error.set(null);
-    this.suggestions.set([]);
-    this.lastPrompt.set(null);
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    this.lastPrompt.set(demoResearchPrompt(personTitle));
-    this.suggestions.set(items);
-    this.busy.set(false);
-    return items;
+    try {
+      if (isDemoMode()) {
+        await delay(400);
+        return {
+          prompt: demoResearchPrompt(name),
+          items: person ? demoResearchSuggestions(source, others) : demoNameResearchSuggestions(name),
+          provider: "Demo",
+        };
+      }
+      const provider = this.activeProvider();
+      if (!provider) throw new Error("Connect Grok or Gemini first.");
+      if (source === "ask" && person) {
+        const prompt = this.promptFor(person);
+        const text = provider === "grok" ? await this.askGrok(prompt) : await this.askGemini(prompt);
+        return { prompt, items: parseSuggestions(text, source), provider };
+      }
+      const prompt = person ? buildResearchPrompt(person, hint) : buildNameResearchPrompt(name, hint);
+      const items = await this.webSuggestions(provider, prompt, person, "research", name, hint);
+      return { prompt, items, provider: provider === "grok" ? "Grok" : "Gemini" };
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   async researchPerson(
@@ -234,79 +235,59 @@ export class ProvidersService {
     source: SuggestionSource = "follow",
     others: Array<{ slug: string; title: string }> = [],
   ): Promise<FactSuggestion[]> {
-    if (isDemoMode()) {
-      return demoResearchSuggestions(source, others);
-    }
+    if (isDemoMode()) return demoResearchSuggestions(source, others);
     const provider = this.activeProvider();
-    if (!provider) {
-      throw new Error("Connect Grok or Gemini first.");
-    }
-    const prompt = buildResearchPrompt(person);
-    this.lastPrompt.set(prompt);
-    const text =
-      provider === "grok"
-        ? await this.askGrok(prompt, true)
-        : await this.askGemini(prompt, true);
-    return this.enrichWithPagePhotos(parseSuggestions(text, source), person, source);
+    if (!provider) throw new Error("Connect Grok or Gemini first.");
+    return this.webSuggestions(provider, buildResearchPrompt(person), person, source, person.title);
   }
 
-  async researchName(name: string): Promise<FactSuggestion[]> {
-    if (isDemoMode()) {
-      return this.applyDemoResearch("research", name, demoNameResearchSuggestions(name));
-    }
-    const provider = this.activeProvider();
-    if (!provider) {
-      this.error.set("Connect Grok or Gemini first.");
-      return [];
-    }
-    this.busy.set(true);
-    this.error.set(null);
-    this.suggestions.set([]);
-    this.lastPrompt.set(null);
+  private async webSuggestions(
+    provider: ProviderId, prompt: string, person: PersonView | null,
+    source: SuggestionSource, name: string, hint = "",
+  ): Promise<FactSuggestion[]> {
+    let result;
     try {
-      const prompt = buildNameResearchPrompt(name);
-      this.lastPrompt.set(prompt);
-      const text =
-        provider === "grok" ? await this.askGrok(prompt, true) : await this.askGemini(prompt, true);
-      const parsed = await this.enrichWithPagePhotos(parseSuggestions(text, "research"), null, "research", [
-        name.trim(),
-      ]);
-      this.suggestions.set(parsed);
-      return parsed;
+      result = await this.searchWeb(provider, prompt);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : String(error));
-      return [];
-    } finally {
-      this.busy.set(false);
+      // API errors can contain the request, credentials or provider diagnostics.
+      const status = (error as { status?: number })?.status;
+      if (status === 401 || status === 403) throw new Error("Access denied. Check your key and model access in Providers.");
+      if (status === 429) throw new Error("Provider limit reached. Check your quota or try again later.");
+      throw new Error("Web search failed" + (Number.isInteger(status) ? " (" + status + ")" : "") + ". Check your connection and provider settings.");
     }
+    if (!result.searched) throw new Error("The provider did not confirm a web search. Try another hint or provider.");
+    const items = parseSuggestions(result.text, source, true);
+    const enriched = await this.enrichWithPagePhotos(items, person, source, [name], hint);
+    const generatedBy = actorAgent(provider, WEB_MODELS[provider]);
+    const run = crypto.randomUUID();
+    return enriched.map((item, index) => ({ ...item, id: run + "-" + index, generatedBy }));
   }
 
-  private async runPrompt(person: PersonView, source: SuggestionSource, webSearch: boolean): Promise<void> {
-    const provider = this.activeProvider();
-    if (!provider) {
-      this.error.set("Connect Grok or Gemini first.");
-      return;
-    }
-    this.busy.set(true);
-    this.error.set(null);
-    this.suggestions.set([]);
-    this.lastPrompt.set(null);
-    try {
-      const prompt = webSearch ? buildResearchPrompt(person) : this.promptFor(person);
-      this.lastPrompt.set(prompt);
-      const text =
-        provider === "grok"
-          ? await this.askGrok(prompt, webSearch)
-          : await this.askGemini(prompt, webSearch);
-      const parsed = parseSuggestions(text, source);
-      this.suggestions.set(
-        webSearch ? await this.enrichWithPagePhotos(parsed, person, source) : parsed,
+  private async searchWeb(provider: ProviderId, prompt: string) {
+    const model = WEB_MODELS[provider];
+    if (provider === "grok") {
+      const token = await this.grokToken();
+      const response = await fetch("https://api.x.ai/v1/responses", {
+        method: "POST",
+        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        body: JSON.stringify(grokResearchRequest(model, prompt)),
+        signal: AbortSignal.timeout(90000),
+      });
+      if (!response.ok) throw response;
+      const payload = await response.json();
+      const searched = Array.isArray(payload.output) && payload.output.some(
+        (item: { type?: string; status?: string }) =>
+          item?.type === "web_search_call" && (!item.status || item.status === "completed"),
       );
-    } catch (error) {
-      this.error.set(error instanceof Error ? error.message : String(error));
-    } finally {
-      this.busy.set(false);
+      return { text: extractModelText(payload), searched };
     }
+    const apiKey = await this.io.secretGet(GEMINI_API_KEY);
+    if (!apiKey) throw new Error("Gemini API key missing");
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 90000 } });
+    const response = await ai.models.generateContent({ model, contents: prompt, config: geminiResearchConfig() });
+    const meta = response.candidates?.[0]?.groundingMetadata;
+    const searched = !!(meta?.webSearchQueries?.length || meta?.groundingChunks?.some((chunk) => chunk.web?.uri));
+    return { text: response.text ?? "", searched };
   }
 
   actorForImagine(): string {
@@ -373,18 +354,10 @@ export class ProvidersService {
     }
   }
 
-  clearSuggestions(): void {
-    this.suggestions.set([]);
-  }
-
-  reject(id: string): void {
-    this.suggestions.update((items) => items.filter((item) => item.id !== id));
-  }
-
   /**
    * Structure one capture. Demo stays offline. Live Grok/Gemini use
    * liveCaptureRequests (CAPTURE_SYSTEM chat, no tools, text only).
-   * Never askGrok — that inherits RESEARCH_SYSTEM. Never send audio.
+   * Never send audio.
    */
   async captureNote(note: string): Promise<CaptureItem[]> {
     const text = note.trim();
@@ -423,7 +396,6 @@ export class ProvidersService {
   /**
    * Optional polish. Demo and the no-provider path stay offline.
    * Live Grok/Gemini use livePolishRequests (BRIEF_SYSTEM chat, no tools).
-   * Never askGrok — that inherits RESEARCH_SYSTEM.
    */
   async polishBrief(brief: MeetingBrief): Promise<MeetingBrief | null> {
     if (isDemoMode()) {
@@ -494,7 +466,7 @@ export class ProvidersService {
       person.social.map((s) => `- ${s.network ?? "profile"} ${s.handle ?? ""} ${s.url ?? ""}`).join("\n") || "(none)";
     return [
       "You help a local-only personal CRM called Skuffen.",
-      "Suggest at most 8 structured facts about this one person, including contact details and public profile photo URLs when a real page image is known.",
+      "Extract up to 8 structured facts from this card alone. Never invent missing details or use outside knowledge.",
       "Do not ask for or assume the rest of the people-graph.",
       "Return ONLY JSON: {\"suggestions\":[{\"kind\":\"note\"|\"social\"|\"field\"|\"photo\",\"title\":\"\",\"body\":\"\",\"network\":\"\",\"url\":\"\",\"handle\":\"\",\"field\":\"title\"|\"description\"|\"body\"|\"email\"|\"phone\",\"value\":\"\"}]}",
       `Name: ${person.title}`,
@@ -515,8 +487,9 @@ export class ProvidersService {
     person: PersonView | null,
     source: SuggestionSource,
     extraNames: string[] = [],
+    hint = "",
   ): Promise<FactSuggestion[]> {
-    const pages = researchPagesForPhotos(person, suggestions);
+    const pages = [hint.trim(), ...researchPagesForPhotos(person, suggestions)];
     const names = [...(person ? namesForPhotoMatch(person) : []), ...extraNames];
     const discovered = await discoverPhotoFacts(
       pages,
@@ -572,22 +545,8 @@ export class ProvidersService {
     return response.text ?? "";
   }
 
-  private async askGrok(prompt: string, webSearch = false): Promise<string> {
+  private async askGrok(prompt: string): Promise<string> {
     const token = await this.grokToken();
-    if (webSearch) {
-      const response = await fetch("https://api.x.ai/v1/responses", {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(grokResearchRequest(GROK_MODEL, prompt)),
-      });
-      if (!response.ok) {
-        throw new Error(`Grok API ${response.status}: ${await response.text()}`);
-      }
-      return extractModelText(await response.json());
-    }
     const response = await fetch("https://api.x.ai/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -598,25 +557,24 @@ export class ProvidersService {
         model: GROK_MODEL,
         temperature: 0.3,
         messages: [
-          { role: "system", content: RESEARCH_SYSTEM },
+          { role: "system", content: "Extract only facts stated on this card. Return compact JSON." },
           { role: "user", content: prompt },
         ],
       }),
     });
     if (!response.ok) {
-      throw new Error(`Grok API ${response.status}: ${await response.text()}`);
+      throw new Error(`Grok request failed (${response.status}).`);
     }
     return extractModelText(await response.json());
   }
 
-  private async askGemini(prompt: string, webSearch = false): Promise<string> {
+  private async askGemini(prompt: string): Promise<string> {
     const apiKey = await this.io.secretGet(GEMINI_API_KEY);
     if (!apiKey) throw new Error("Gemini API key missing");
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
       model: GEMINI_MODEL,
       contents: prompt,
-      config: webSearch ? geminiResearchConfig() : undefined,
     });
     return response.text ?? "";
   }

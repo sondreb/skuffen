@@ -115,28 +115,28 @@ test("research prompt asks for website email and phone as field facts", () => {
   assert.match(prompt, /og:image/);
   assert.match(prompt, /Do not invent a face/);
   assert.match(prompt, /Do not invent contact details that are not on the page/);
-  assert.match(prompt, /Existing email: \(none\)/);
-  assert.match(prompt, /Existing phone: \(none\)/);
-  assert.match(prompt, /Known public pages:/);
+  assert.doesNotMatch(prompt, /Existing email|Existing phone/);
+  assert.match(prompt, /Public profile:/);
   assert.match(prompt, /https:\/\/ada\.example/);
   assert.doesNotMatch(prompt, /Bob Example|reconnect shuffle|meeting brief/i);
   assert.doesNotMatch(prompt, /people\/(?!ada-lovelace)/);
 });
 
-test("research prompt lists existing contact fields and does not invent extras", () => {
-  const prompt = buildResearchPrompt(
-    person({
-      email: "ada@example.com",
-      phone: "+44 20 0000",
-    }),
-  );
-  assert.match(prompt, /Existing email: ada@example.com/);
-  assert.match(prompt, /Existing phone: \+44 20 0000/);
+test("manual and scheduled research share only the name, optional hint and public profiles", () => {
+  const prompt = buildResearchPrompt(person({ email: "ada@example.com", phone: "+44 20 0000" }), "London");
+  assert.match(prompt, /Search hint: London/);
   assert.match(prompt, /https:\/\/en\.wikipedia\.org\/wiki\/Ada_Lovelace/);
-  assert.doesNotMatch(prompt, /full people-graph/);
+  assert.doesNotMatch(prompt, /ada@example|0000|Mathematician|Analytical Engine|Notes stay|people\//);
+  assert.equal(buildResearchPrompt(person({ social: [] })), buildNameResearchPrompt("Ada Lovelace"));
+});
 
-  const noPages = buildResearchPrompt(person({ social: [] }));
-  assert.match(noPages, /none — search for a personal or main website/);
+test("web results distinguish empty searches from malformed or unsafe responses", () => {
+  assert.deepEqual(parseSuggestions('{"suggestions":[]}', "research", true), []);
+  for (const payload of ["unknown", "{}", '{"suggestions":42}', '{"suggestions":[null]}',
+    '{"suggestions":[{"kind":"photo","url":"javascript:alert(1)"}]}',
+    '{"suggestions":[{"kind":"field","field":"email","value":42}]}']) {
+    assert.throws(() => parseSuggestions(payload, "research", true), /unreadable/);
+  }
 });
 
 test("research and follow propose only — no OKF write without Accept", () => {

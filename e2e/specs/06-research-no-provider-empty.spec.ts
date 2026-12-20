@@ -15,7 +15,7 @@ test("header and person research show an in-place empty state without a provider
   await startNameResearch(page, "Ada Lovelace");
 
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
-  await expect(page.getByText(/Connect Grok in Menu/)).toBeVisible();
+  await expect(page.getByText(/Connect Grok or Gemini in Menu/)).toBeVisible();
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
 
@@ -23,7 +23,7 @@ test("header and person research show an in-place empty state without a provider
   await expect(page.getByText("Proposed card — not saved yet")).toBeVisible();
   const headerEmpty = page.locator("[data-research-empty]");
   await expect(headerEmpty).toBeVisible();
-  await expect(headerEmpty.getByText(/Connect Grok or Gemini in Menu/)).toBeVisible();
+  await expect(headerEmpty.getByText("Connect Grok or Gemini")).toBeVisible();
   await expect(headerEmpty.getByText(/Nothing is written until you accept/)).toBeVisible();
   await expect(headerEmpty.getByText("No proposals yet.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Accept selected" })).toHaveCount(0);
@@ -36,11 +36,11 @@ test("header and person research show an in-place empty state without a provider
   await page.locator(".card-form").getByRole("button", { name: "Add person" }).click();
   await expect(page.getByRole("heading", { name: "Ada Demo" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Suggest" }).click();
+  await page.getByRole("button", { name: "Research", exact: true }).click();
   await expect(page.locator("[data-research-empty]")).toHaveCount(0);
   await expect(page.getByText("No proposals yet.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Suggest facts" }).click();
+  await page.getByRole("button", { name: "Suggest from card" }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
@@ -48,13 +48,13 @@ test("header and person research show an in-place empty state without a provider
   await expect(page.getByRole("heading", { name: "Ada Demo" })).toBeVisible();
   const cardEmpty = page.locator(".suggest [data-research-empty]");
   await expect(cardEmpty).toBeVisible();
-  await expect(cardEmpty.getByText(/Connect Grok or Gemini in Menu/)).toBeVisible();
+  await expect(cardEmpty.getByText("Connect Grok or Gemini")).toBeVisible();
   await expect(cardEmpty.getByText("No proposals yet.")).toHaveCount(0);
   await expect(cardEmpty.getByText(/Nothing is written until you accept/)).toBeVisible();
   await expect(page.getByText("Follow this person")).toBeVisible();
   await expect(page.getByRole("button", { name: "Accept selected" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Research with Grok" }).click();
+  await page.getByRole("button", { name: "Search web" }).click();
   await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(cardEmpty).toBeVisible();

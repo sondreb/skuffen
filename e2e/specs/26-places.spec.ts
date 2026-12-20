@@ -79,7 +79,7 @@ test("people without a Place still show from people/{slug}/place.md", async ({ d
 
 async function proposePlaceViaAskThenResearch(page: import("@playwright/test").Page) {
   await page.locator("[data-person-row='ada-demo']").click();
-  await page.getByRole("button", { name: "Suggest", exact: true }).click();
+  await page.getByRole("button", { name: "Research", exact: true }).click();
   await page.locator("[data-demo='suggest-facts']").click();
   await page.locator("[data-demo='research']").click();
   const placeOffer = page.locator("[data-suggestion-kind='place']");

@@ -194,46 +194,72 @@ export function relationOfferKey(item: FactSuggestion): string | null {
   return `${slug}\0${kind}\0${role}`;
 }
 
-export function collapseEquivalentSuggestions(items: FactSuggestion[]): FactSuggestion[] {
-  const seenIds = new Set<string>();
-  const seenRelations = new Set<string>();
-  const seenPlaces = new Set<string>();
-  const seenTags = new Set<string>();
-  const out: FactSuggestion[] = [];
-  for (const item of items) {
-    if (seenIds.has(item.id)) continue;
-    const key = relationOfferKey(item);
-    const placeKey = placeOfferKey(item);
-    const tagKey = tagOfferKey(item);
-    if (key && seenRelations.has(key)) continue;
-    if (placeKey && seenPlaces.has(placeKey)) continue;
-    if (tagKey && seenTags.has(tagKey)) continue;
-    seenIds.add(item.id);
-    if (key) seenRelations.add(key);
-    if (placeKey) seenPlaces.add(placeKey);
-    if (tagKey) seenTags.add(tagKey);
-    out.push(item);
+function normalizedValue(field: string, value = ""): string {
+  if (field === "phone") return value.replace(/[()\s.-]/g, "");
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function linkKey(value = ""): string {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    return url.href.replace(/\/$/, "");
+  } catch {
+    return value;
   }
-  return out;
+}
+
+function offerKey(item: FactSuggestion): string | null {
+  switch (item.kind) {
+    case "relation": return relationOfferKey(item);
+    case "place": return placeOfferKey(item);
+    case "tag": return tagOfferKey(item);
+    case "field": return item.field && item.value ? "field:" + item.field + ":" + normalizedValue(item.field, item.value) : null;
+    case "note": return item.body ? "note:" + normalizedValue("body", item.body) : null;
+    case "photo":
+    case "social": return item.url ? item.kind + ":" + linkKey(item.url) : null;
+  }
+}
+
+export function currentField(person: PersonView, item: FactSuggestion): string {
+  if (item.kind !== "field" || !item.field) return "";
+  return item.field === "body" ? aboutText(person) : person[item.field]?.trim() ?? "";
+}
+
+export function alreadySaved(person: PersonView, item: FactSuggestion): boolean {
+  switch (item.kind) {
+    case "field": return !!item.field && normalizedValue(item.field, currentField(person, item)) === normalizedValue(item.field, item.value);
+    case "social": return person.social.some((link) => link.url && linkKey(link.url) === linkKey(item.url));
+    case "photo": return person.photos.some((photo) =>
+      photo.provenance?.sources.some((source) => linkKey(source.resource) === linkKey(item.url)));
+    case "note": return person.notes.some((note) =>
+      normalizedValue("body", noteText(person, note.body)) === normalizedValue("body", item.body));
+    case "tag": return person.tags.some((tag) => tag.toLowerCase() === (item.tag || item.title).toLowerCase());
+    default: return false;
+  }
+}
+
+export function collapseEquivalentSuggestions(items: FactSuggestion[]): FactSuggestion[] {
+  const ids = new Set<string>();
+  const keys = new Set<string>();
+  return items.filter((item) => {
+    const key = offerKey(item);
+    if (ids.has(item.id) || (key && keys.has(key))) return false;
+    ids.add(item.id);
+    if (key) keys.add(key);
+    return true;
+  });
 }
 
 export function equivalentSuggestionIds(items: FactSuggestion[], target: FactSuggestion): string[] {
-  const key = relationOfferKey(target);
-  const placeKey = placeOfferKey(target);
-  const tagKey = tagOfferKey(target);
-  return [
-    ...new Set(
-      items
-        .filter(
-          (item) =>
-            item.id === target.id ||
-            (key !== null && relationOfferKey(item) === key) ||
-            (placeKey !== null && placeOfferKey(item) === placeKey) ||
-            (tagKey !== null && tagOfferKey(item) === tagKey),
-        )
-        .map((item) => item.id),
-    ),
-  ];
+  const key = offerKey(target);
+  return [...new Set(items.filter((item) => item.id === target.id || (key && offerKey(item) === key)).map((item) => item.id))];
+}
+
+export function newSuggestions(person: PersonView, pending: FactSuggestion[], items: FactSuggestion[]): FactSuggestion[] {
+  const known = collapseEquivalentSuggestions(pending);
+  return collapseEquivalentSuggestions([...known, ...items]).slice(known.length)
+    .filter((item) => !alreadySaved(person, item));
 }
 
 export function relationCue(person: PersonView): string {

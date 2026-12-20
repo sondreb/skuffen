@@ -136,7 +136,7 @@ export async function startNameResearch(page: Page, name: string): Promise<void>
   await expect(page.locator("[data-create-form]")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Add person" })).toBeVisible();
   await page.locator('input[name="person-name"]').fill(name);
-  await page.getByRole("button", { name: "AI Powered Search" }).click();
+  await page.getByRole("button", { name: "Search web" }).click();
 }
 
 export async function createAdaDemo(page: Page): Promise<void> {

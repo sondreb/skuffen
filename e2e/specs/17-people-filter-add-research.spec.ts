@@ -17,7 +17,7 @@ test("left pane filters local people; Add person owns research and More spacing"
   await expect(sidebar.locator(".person-card", { hasText: DEMO.bea.title })).toHaveCount(0);
 
   await expect(sidebar.getByRole("button", { name: "Research" })).toHaveCount(0);
-  await expect(sidebar.getByRole("button", { name: "AI Powered Search" })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Search web" })).toHaveCount(0);
   await expect(sidebar.getByRole("button", { name: "Add person" })).toHaveCount(0);
 
   await page.locator("[data-people-filter]").fill("Nobody");
@@ -28,7 +28,7 @@ test("left pane filters local people; Add person owns research and More spacing"
 
   await page.locator("[data-add-person='chrome']").click();
   await expect(page.locator("[data-create-form]")).toBeVisible();
-  await expect(page.getByRole("button", { name: "AI Powered Search" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search web" })).toBeVisible();
 
   const more = page.locator("[data-create-more]");
   const add = page.locator("[data-create-form] .create-actions").getByRole("button", { name: "Add person" });
@@ -40,7 +40,7 @@ test("left pane filters local people; Add person owns research and More spacing"
   expect((addBox?.y ?? 0) - ((moreBox?.y ?? 0) + (moreBox?.height ?? 0))).toBeGreaterThanOrEqual(12);
 
   await page.locator('input[name="person-name"]').fill("Ada Lovelace");
-  await page.getByRole("button", { name: "AI Powered Search" }).click();
+  await page.getByRole("button", { name: "Search web" }).click();
   await expect(page.locator("[data-name-proposal]")).toBeVisible();
   await expect(page.getByText("Proposed card — not saved yet")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();

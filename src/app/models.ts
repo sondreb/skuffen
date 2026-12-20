@@ -123,6 +123,7 @@ export interface PersonView {
   /** Local data/blob for the list avatar. Never http(s). */
   imageSrc?: string;
   photos: Array<{
+    provenance?: FactProvenanceView;
     id: string;
     path: string;
     title: string;
@@ -221,6 +222,7 @@ export interface PlaceView {
 export type PersonField = "title" | "description" | "body" | "email" | "phone" | "givenName" | "familyName";
 
 export interface FactSuggestion {
+  generatedBy?: string;
   id: string;
   source?: SuggestionSource;
   kind: "note" | "social" | "field" | "photo" | "relation" | "place" | "tag";

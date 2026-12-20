@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { PersonView } from "../models.ts";
 import {
   collapseEquivalentSuggestions,
+  newSuggestions,
   demoRelationSuggestion,
   dismissRelationProposal,
   equivalentSuggestionIds,
@@ -240,4 +241,27 @@ test("search returns local context and omits generated OKF text", () => {
   for (const query of ["library #work", "live beside", "person.md"]) {
     assert.deepEqual(searchPeople([ada], query, "").matches, []);
   }
+});
+
+test("a repeat search skips saved and pending data but keeps changed fields and different images", () => {
+  const card = person({
+    email: "Ada@example.com", phone: "+1 555 0123",
+    notes: [{ id: "n", path: "n", title: "Club", body: "Book club" }],
+    social: [{ id: "s", path: "s", title: "Web", url: "https://example.com/" }],
+    photos: [{ id: "p", path: "p", title: "Photo", provenance: {
+      verified: [], sources: [{ resource: "https://example.com/avatar.png" }],
+    } }],
+  });
+  const pending = { kind: "field", field: "email", id: "1", title: "Email", value: "pending@example.com" } as const;
+  const updates = newSuggestions(card, [pending], [
+    { ...pending, id: "2" },
+    { ...pending, id: "3", value: "ada@example.com" },
+    { ...pending, id: "4", field: "phone", value: "+1-555-0123" },
+    { kind: "social", id: "5", title: "Site", url: "https://example.com" },
+    { kind: "note", id: "6", title: "Books", body: "Book club" },
+    { kind: "photo", id: "7", title: "Image", url: "https://example.com/avatar.png" },
+    { ...pending, id: "8", value: "other@example.com" },
+    { kind: "photo", id: "9", title: "New portrait", url: "https://example.com/new.png" },
+  ]);
+  assert.deepEqual(updates.map((item) => item.id), ["8", "9"]);
 });

@@ -673,7 +673,7 @@ export class PeopleService {
     bytes: Uint8Array,
     title?: string,
     generatedBy?: string,
-    options?: { asProfileIfEmpty?: boolean; sources?: OkfSource[]; staleAfter?: string },
+    options?: { asProfileIfEmpty?: boolean; asProfile?: boolean; sources?: OkfSource[]; staleAfter?: string },
   ): Promise<void> {
     const safe = await this.uniquePhotoFileName(slug, sanitizeFileName(fileName));
     const dest = photoFilePath(slug, safe);
@@ -695,7 +695,9 @@ export class PeopleService {
     }
     await this.writeDoc(doc);
     const resource = `/${dest}`;
-    if (options?.asProfileIfEmpty) {
+    if (options?.asProfile) {
+      await this.writePersonImage(slug, resource);
+    } else if (options?.asProfileIfEmpty) {
       await this.setProfileIfEmpty(slug, resource);
     }
     await this.log("Creation", `Added photo [${safe}](/${doc.path}).`);
@@ -1083,6 +1085,7 @@ export class PeopleService {
       } else if (item.frontmatter.type === "Photo") {
         const resource = optionalString(item.frontmatter.resource);
         photos.push({
+          provenance: viewProvenance(item.frontmatter),
           id: item.id,
           path: item.path,
           title: String(item.frontmatter.title ?? item.id),

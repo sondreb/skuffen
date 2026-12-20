@@ -211,12 +211,12 @@ fn secret_delete(app: tauri::AppHandle, key: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn fetch_public_bytes(url: String) -> Result<Option<Vec<u8>>, String> {
+async fn fetch_public_bytes(url: String) -> Result<Option<Vec<u8>>, String> {
     let parsed = reqwest::Url::parse(&url).map_err(|e| e.to_string())?;
     if parsed.scheme() != "https" && parsed.scheme() != "http" {
         return Ok(None);
     }
-    let client = reqwest::blocking::Client::builder()
+    let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::limited(4))
         .timeout(std::time::Duration::from_secs(15))
         .build()
@@ -225,6 +225,7 @@ fn fetch_public_bytes(url: String) -> Result<Option<Vec<u8>>, String> {
         .get(parsed)
         .header(reqwest::header::ACCEPT, "image/*,*/*;q=0.8")
         .send()
+        .await
     {
         Ok(value) => value,
         Err(_) => return Ok(None),
@@ -243,7 +244,7 @@ fn fetch_public_bytes(url: String) -> Result<Option<Vec<u8>>, String> {
     {
         return Ok(None);
     }
-    let bytes = match response.bytes() {
+    let bytes = match response.bytes().await {
         Ok(value) => value,
         Err(_) => return Ok(None),
     };
@@ -254,12 +255,12 @@ fn fetch_public_bytes(url: String) -> Result<Option<Vec<u8>>, String> {
 }
 
 #[tauri::command]
-fn fetch_public_html(url: String) -> Result<Option<String>, String> {
+async fn fetch_public_html(url: String) -> Result<Option<String>, String> {
     let parsed = reqwest::Url::parse(&url).map_err(|e| e.to_string())?;
     if parsed.scheme() != "https" && parsed.scheme() != "http" {
         return Ok(None);
     }
-    let client = reqwest::blocking::Client::builder()
+    let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::limited(4))
         .timeout(std::time::Duration::from_secs(15))
         .build()
@@ -271,6 +272,7 @@ fn fetch_public_html(url: String) -> Result<Option<String>, String> {
             "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
         )
         .send()
+        .await
     {
         Ok(value) => value,
         Err(_) => return Ok(None),
@@ -290,7 +292,7 @@ fn fetch_public_html(url: String) -> Result<Option<String>, String> {
     {
         return Ok(None);
     }
-    let bytes = match response.bytes() {
+    let bytes = match response.bytes().await {
         Ok(value) => value,
         Err(_) => return Ok(None),
     };

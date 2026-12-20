@@ -10,6 +10,7 @@ import {
   recordMemoryTurn,
   removeProposal,
 } from "./memory";
+import { newSuggestions } from "./relations";
 import { IoService } from "./io.service";
 import { PeopleService } from "./people.service";
 import { ProvidersService } from "./providers.service";
@@ -136,7 +137,11 @@ export class FollowService {
   }
 
   async rejectSuggestion(id: string): Promise<void> {
-    this.proposals.set(removeSuggestion(this.proposals(), id));
+    await this.removeSuggestions([id]);
+  }
+
+  async removeSuggestions(ids: string[]): Promise<void> {
+    this.proposals.update((list) => ids.reduce(removeSuggestion, list));
     await this.persist();
   }
 
@@ -197,16 +202,13 @@ export class FollowService {
 
     this.ticking.set(true);
     try {
-      let follows = this.follows();
-      let proposals = this.proposals();
-      let memoryLog = this.memoryLog();
       for (const follow of due) {
         const person = this.people.people().find((item) => item.slug === follow.slug);
         if (!person) continue;
         const now = new Date();
         try {
           const prompt = buildResearchPrompt(person);
-          const suggestions = await this.providers.researchPerson(
+          const results = await this.providers.researchPerson(
             person,
             "follow",
             this.people
@@ -214,6 +216,10 @@ export class FollowService {
               .filter((item) => item.slug !== person.slug)
               .map((item) => ({ slug: item.slug, title: item.title })),
           );
+          if (!this.followFor(person.slug)?.enabled) continue;
+          const current = this.people.people().find((p) => p.slug === person.slug);
+          if (!current) continue;
+          const suggestions = newSuggestions(current, this.suggestionsFor(person.slug), results);
           if (suggestions.length) {
             const proposal = makeStoredProposal({
               id: `follow-${person.slug}-${now.getTime()}`,
@@ -223,9 +229,9 @@ export class FollowService {
               prompt,
               suggestions,
             });
-            proposals = upsertProposal(proposals, proposal);
-            memoryLog = appendMemoryTurn(
-              memoryLog,
+            this.proposals.update((pending) => upsertProposal(pending, proposal));
+            this.memoryLog.update((log) => appendMemoryTurn(
+              log,
               recordMemoryTurn({
                 now,
                 slug: person.slug,
@@ -233,16 +239,13 @@ export class FollowService {
                 prompt,
                 suggestions,
               }),
-            );
+            ));
           }
-          follows = follows.map((item) => (item.slug === follow.slug ? recordFollowRun(item, now, true) : item));
+          this.follows.update((list) => list.map((item) => (item.slug === follow.slug ? recordFollowRun(item, now, true) : item)));
         } catch {
-          follows = follows.map((item) => (item.slug === follow.slug ? recordFollowRun(item, now, false) : item));
+          this.follows.update((list) => list.map((item) => (item.slug === follow.slug ? recordFollowRun(item, now, false) : item)));
         }
       }
-      this.follows.set(follows);
-      this.proposals.set(proposals);
-      this.memoryLog.set(memoryLog);
       this.lastTickAt.set(new Date().toISOString());
       await this.persist();
     } finally {
