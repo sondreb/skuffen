@@ -26,15 +26,11 @@ test("toolbar brand is a single-line Material treatment", async ({ demoPage: pag
   expect(Math.abs(midY(box!) - midY(backBox!))).toBeLessThan(6);
   expect(Math.abs(midY(box!) - midY(addBox!))).toBeLessThan(6);
 
-  const galleryFilter = page.locator("[data-people-gallery-filter]");
-  const large = page.locator("[data-people-gallery-mode='large']");
-  const filterBox = await galleryFilter.boundingBox();
-  const largeBox = await large.boundingBox();
-  expect(filterBox && largeBox, "gallery chrome should be laid out").toBeTruthy();
-  expect(Math.abs(midY(filterBox!) - midY(largeBox!))).toBeLessThan(8);
+  await expect(page.locator("[data-people-gallery-mode='large']")).toBeVisible();
+  await expect(page.locator("[data-people-gallery-mode='dense']")).toBeVisible();
 });
 
-test("left-rail Find and Sort are full-width; relation chips sit in an even grid", async ({
+test("left-rail Find and Sort are full-width; relation filters fit on one row", async ({
   demoPage: page,
 }) => {
   await openDemo(page);
@@ -68,7 +64,7 @@ test("left-rail Find and Sort are full-width; relation chips sit in an even grid
   expect(allBox && familyBox && businessBox && otherBox, "relation chips should be laid out").toBeTruthy();
   expect(Math.abs(allBox!.y - familyBox!.y)).toBeLessThan(8);
   expect(Math.abs(businessBox!.y - otherBox!.y)).toBeLessThan(8);
-  expect(businessBox!.y).toBeGreaterThan(allBox!.y + 8);
+  expect(Math.abs(businessBox!.y - allBox!.y)).toBeLessThan(8);
   expect(familyBox!.x).toBeGreaterThan(allBox!.x + 8);
   expect(otherBox!.x).toBeGreaterThan(businessBox!.x + 8);
 

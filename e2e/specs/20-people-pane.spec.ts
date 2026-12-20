@@ -82,7 +82,7 @@ test("people heading is gone; collapse shows photos; expand restores names; choi
   );
   await page.reload();
   await expect(page.locator("[data-people-pane]")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "People", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
   await expect(page.locator("[data-people-pane]")).toHaveAttribute("data-people-pane-collapsed", "true");
   await expect(page.locator("[data-people-pane] .person-card .node").first()).toBeVisible();
   await expect(page.locator("[data-people-pane] .person-card .person-meta").first()).toBeHidden();

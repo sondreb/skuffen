@@ -14,7 +14,7 @@ test("without Grok, 3D clay diorama opens Menu → Providers and writes nothing"
   });
 
   await page.getByRole("button", { name: "Add person" }).first().click();
-  await expect(page.getByRole("heading", { name: "Who?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add person" })).toBeVisible();
   await page.locator('input[name="person-name"]').fill("Ada Demo");
   await page.locator("[data-create-form]").getByRole("button", { name: "Add person" }).click();
   await expect(page.getByRole("heading", { name: "Ada Demo" })).toBeVisible();

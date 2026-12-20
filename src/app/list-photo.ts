@@ -38,8 +38,13 @@ function photoMimeFromPath(path: string): string | null {
   return null;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
+/** Native encoding avoids building a string one byte at a time for every avatar. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  const native = bytes as Uint8Array & { toBase64?: () => string };
+  if (native.toBase64) return native.toBase64();
   let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
   return btoa(binary);
 }

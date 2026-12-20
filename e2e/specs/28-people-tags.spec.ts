@@ -62,6 +62,8 @@ test("uncheck a proposed tag writes nothing", async ({ demoPage: page }) => {
 
   await tagOffer.getByRole("checkbox").uncheck();
   await page.locator("[data-demo='accept']").click();
+  await expect(page.locator("[data-suggestion-kind='photo']")).toHaveCount(0);
+  await expect(page.getByText("Saving selected facts…")).toHaveCount(0);
   const afterUncheck = await bundleFiles(page);
   expect(afterUncheck["people/ada-demo/person.md"]).not.toMatch(/tags:/);
   expect(afterUncheck["people/ada-demo/person.md"]).not.toMatch(/\bfamily\b/);
@@ -75,6 +77,7 @@ test("reject a proposed tag writes nothing", async ({ demoPage: page }) => {
   await tagOffer.getByRole("button", { name: "Delete" }).click();
   await expect(page.locator("[data-suggestion-kind='tag']")).toHaveCount(0);
   await page.locator("[data-demo='accept']").click();
+  await expect(page.locator("[data-demo='accept']")).toHaveCount(0);
   const afterReject = await bundleFiles(page);
   expect(afterReject["people/ada-demo/person.md"]).not.toMatch(/tags:/);
   expect(afterReject["people/ada-demo/person.md"]).not.toMatch(/\bfamily\b/);

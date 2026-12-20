@@ -10,7 +10,7 @@
   height: 100%;
   min-height: inherit;
   overflow: hidden;
-  background: var(--map);
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/20px 20px var(--well);
   touch-action: none;
 }
 
@@ -67,8 +67,8 @@
 }
 
 .graph-node-disk {
-  fill: var(--surface);
-  stroke: var(--accent);
+  fill: var(--avatar-bg);
+  stroke: var(--surface);
   stroke-width: 2;
 }
 
@@ -79,8 +79,8 @@
 }
 
 .graph-node-initial {
-  fill: var(--paper);
-  font-size: 16px;
+  fill: var(--avatar-ink);
+  font-size: 15px;
   font-weight: 600;
   text-anchor: middle;
   dominant-baseline: middle;
@@ -89,11 +89,16 @@
 
 .graph-node-label {
   fill: var(--paper);
-  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--well);
+  stroke-width: 5px;
+  font-size: 13px;
+  font-weight: 500;
   text-anchor: middle;
   pointer-events: none;
 }
 
+.graph-node:hover .graph-node-disk,
 .graph-node:focus-visible .graph-node-disk {
   stroke: var(--accent-soft);
   stroke-width: 3;
@@ -127,3 +132,6 @@
     bottom: 0.45rem;
   }
 }
+
+.graph-zoom-btn.reset { font-size: 12px; font-weight: 500; }
+.graph-zoom-btn:hover { background: var(--accent-deep); color: var(--accent); }

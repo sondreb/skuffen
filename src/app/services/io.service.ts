@@ -1,3 +1,4 @@
+import { bytesToBase64 } from "../list-photo";
 import { Injectable } from "@angular/core";
 import type { Settings, VaultStatus } from "../models";
 import {
@@ -355,12 +356,6 @@ async function fetchPublicPhotoBytes(url: string): Promise<Uint8Array | null> {
   } catch {
     return null;
   }
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
 }
 
 function base64ToBytes(value: string): Uint8Array {

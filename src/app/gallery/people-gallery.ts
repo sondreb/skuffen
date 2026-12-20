@@ -90,3 +90,10 @@ export function diffGallerySlugs(
     entering: next.filter((slug) => !prevSet.has(slug)),
   };
 }
+
+// Stable across sort orders and shared by the rail, gallery and profile.
+export function avatarHue(slug: string): number {
+  let hash = 0;
+  for (const char of slug) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return Math.abs(hash) % 360;
+}

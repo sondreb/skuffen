@@ -96,6 +96,8 @@ test("uncheck a proposed Place writes nothing", async ({ demoPage: page }) => {
 
   await placeOffer.getByRole("checkbox").uncheck();
   await page.locator("[data-demo='accept']").click();
+  await expect(page.locator("[data-suggestion-kind='photo']")).toHaveCount(0);
+  await expect(page.getByText("Saving selected facts…")).toHaveCount(0);
   const afterUncheck = await bundleFiles(page);
   expect(afterUncheck["places/golden-gate-park/place.md"]).toBeUndefined();
   expect(afterUncheck["people/ada-demo/place-links.md"]).toBeUndefined();
@@ -109,6 +111,7 @@ test("reject a proposed Place writes nothing", async ({ demoPage: page }) => {
   await placeOffer.getByRole("button", { name: "Delete" }).click();
   await expect(page.locator("[data-suggestion-kind='place']")).toHaveCount(0);
   await page.locator("[data-demo='accept']").click();
+  await expect(page.locator("[data-demo='accept']")).toHaveCount(0);
   const afterReject = await bundleFiles(page);
   expect(afterReject["places/golden-gate-park/place.md"]).toBeUndefined();
   expect(afterReject["people/ada-demo/place-links.md"]).toBeUndefined();

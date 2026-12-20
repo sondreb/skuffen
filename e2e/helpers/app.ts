@@ -123,7 +123,7 @@ export async function openDemo(page: Page): Promise<void> {
 
 export async function fillAdaDemoForm(page: Page): Promise<void> {
   await page.locator("[data-demo='put-someone-in']").first().click();
-  await expect(page.getByRole("heading", { name: "Who?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add person" })).toBeVisible();
   await page.locator('input[name="person-name"]').fill(DEMO.person.title);
   await page.getByRole("button", { name: "More" }).click();
   await page.getByLabel("How you know them").fill(DEMO.person.description);
@@ -134,7 +134,7 @@ export async function fillAdaDemoForm(page: Page): Promise<void> {
 export async function startNameResearch(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: "Add person" }).first().click();
   await expect(page.locator("[data-create-form]")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Who?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add person" })).toBeVisible();
   await page.locator('input[name="person-name"]').fill(name);
   await page.getByRole("button", { name: "AI Powered Search" }).click();
 }
@@ -229,7 +229,7 @@ export async function leavePersonCard(page: Page): Promise<void> {
 
 export async function createBeaDemo(page: Page): Promise<void> {
   await page.locator("[data-demo='put-someone-in']").first().click();
-  await expect(page.getByRole("heading", { name: "Who?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add person" })).toBeVisible();
   await page.locator('input[name="person-name"]').fill(DEMO.bea.title);
   await page.getByRole("button", { name: "More" }).click();
   await page.getByLabel("How you know them").fill(DEMO.bea.description);

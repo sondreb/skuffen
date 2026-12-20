@@ -10,10 +10,12 @@ import {
   SimpleChanges,
   ViewChild,
 } from "@angular/core";
+import { avatarHue, galleryInitials } from "../gallery/people-gallery";
+import { personListPhotoUrl } from "../list-photo";
 import type { GraphPersonNode, GraphRelationEdge } from "./graph-edges";
 import { graphKindLabel, layoutPeopleGraph } from "./graph-edges";
 
-type DrawnNode = GraphPersonNode & { x: number; y: number; initial: string };
+type DrawnNode = GraphPersonNode & { x: number; y: number; initial: string; hue: number; photo: string | null };
 type DrawnEdge = GraphRelationEdge & {
   x1: number;
   y1: number;
@@ -36,6 +38,7 @@ type DrawnEdge = GraphRelationEdge & {
         (pointerup)="onPointerUp()"
         (pointercancel)="onPointerUp()"
       >
+        <defs><clipPath id="avatar-mask"><circle r="22" /></clipPath></defs>
         <g [attr.transform]="sceneTransform">
           @for (edge of drawnEdges; track edge.id) {
             <line
@@ -57,7 +60,7 @@ type DrawnEdge = GraphRelationEdge & {
           }
           @for (node of drawnNodes; track node.slug) {
             <g
-              class="graph-node"
+              class="graph-node" [style.--hue]="node.hue"
               [class.graph-node-active]="node.slug === selectedSlug"
               [attr.transform]="'translate(' + node.x + ' ' + node.y + ')'"
               [attr.tabindex]="0"
@@ -67,7 +70,12 @@ type DrawnEdge = GraphRelationEdge & {
               (keydown.space)="$event.preventDefault(); openPerson.emit(node.slug)"
             >
               <circle class="graph-node-disk" r="22" />
-              <text class="graph-node-initial" y="1">{{ node.initial }}</text>
+              @if (node.photo) {
+                <image [attr.href]="node.photo" x="-22" y="-22" width="44" height="44"
+                  preserveAspectRatio="xMidYMid slice" clip-path="url(#avatar-mask)" />
+              } @else {
+                <text class="graph-node-initial" y="1">{{ node.initial }}</text>
+              }
               <text class="graph-node-label" y="38">{{ node.title }}</text>
               <circle class="graph-node-hit" r="28" [attr.data-graph-node]="node.slug" />
             </g>
@@ -76,6 +84,7 @@ type DrawnEdge = GraphRelationEdge & {
       </svg>
       <div class="graph-zoom" aria-label="Zoom">
         <button type="button" class="graph-zoom-btn" (click)="zoomBy(1.15)" aria-label="Zoom in">+</button>
+        <button type="button" class="graph-zoom-btn reset" (click)="resetView()" aria-label="Reset view" title="Reset view">{{ zoomLabel }}</button>
         <button type="button" class="graph-zoom-btn" (click)="zoomBy(1 / 1.15)" aria-label="Zoom out">−</button>
       </div>
     </div>
@@ -146,6 +155,15 @@ export class PeopleGraphComponent implements AfterViewInit, OnChanges, OnDestroy
     this.zoomAt(event.clientX - rect.left, event.clientY - rect.top, factor);
   }
 
+  get zoomLabel(): string {
+    return Math.round(this.scale * 100) + "%";
+  }
+
+  resetView(): void {
+    this.panX = this.panY = 0;
+    this.scale = 1;
+  }
+
   zoomBy(factor: number): void {
     this.zoomAt(this.width / 2, this.height / 2, factor);
   }
@@ -213,7 +231,9 @@ export class PeopleGraphComponent implements AfterViewInit, OnChanges, OnDestroy
         ...node,
         x: point.x,
         y: point.y,
-        initial: initialFor(node.title),
+        initial: galleryInitials(node.title) || "?",
+        hue: avatarHue(node.slug),
+        photo: personListPhotoUrl(node.imageSrc),
       };
     });
     const bySlug = new Map(this.drawnNodes.map((node) => [node.slug, node]));
@@ -223,17 +243,8 @@ export class PeopleGraphComponent implements AfterViewInit, OnChanges, OnDestroy
       if (!from || !to) return [];
       return [{ ...edge, x1: from.x, y1: from.y, x2: to.x, y2: to.y }];
     });
-    if (resetView) {
-      this.panX = 0;
-      this.panY = 0;
-      this.scale = 1;
-    }
+    if (resetView) this.resetView();
   }
-}
-
-function initialFor(title: string): string {
-  const letter = title.trim().charAt(0);
-  return letter ? letter.toUpperCase() : "?";
 }
 
 function clamp(value: number, min: number, max: number): number {

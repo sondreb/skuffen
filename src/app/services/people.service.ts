@@ -207,6 +207,8 @@ export class PeopleService {
     const cached = this.people().find((item) => item.slug === slug);
     if (cached) this.selected.set(cached);
     const fresh = await this.loadPerson(slug);
+    // A later selection or navigation wins while the local files are loading.
+    if (cached && this.selected()?.slug !== slug) return;
     if (fresh) {
       const pool = this.people().some((person) => person.slug === slug)
         ? this.people().map((person) => (person.slug === slug ? fresh : person))
@@ -316,6 +318,7 @@ export class PeopleService {
     generatedBy?: string,
     provenance?: { sources?: OkfSource[]; staleAfter?: string },
   ): Promise<void> {
+    const editingCurrent = this.selected()?.slug === slug;
     const doc = createNoteDocument({
       slug,
       noteSlug: slugify(title) + "-" + Date.now().toString(36),
@@ -334,8 +337,16 @@ export class PeopleService {
     }
     await this.writeDoc(doc);
     await this.log("Creation", `Added note [${title}](/${doc.path}).`);
-    await this.reload();
-    await this.select(slug);
+    // A note changes just one card. Avoid reopening all contacts and decoding their photos.
+    const fresh = await this.loadPerson(slug);
+    if (!fresh || !this.people().some(person => person.slug === slug)) {
+      await this.reload();
+    } else {
+      const people = resolveRelationTitles(this.people().map(person => person.slug === slug ? fresh : person));
+      this.people.set(people);
+      if (this.selected()?.slug === slug) this.selected.set(people.find(person => person.slug === slug)!);
+    }
+    if (!editingCurrent) await this.select(slug);
   }
 
   async addSocial(
@@ -1103,7 +1114,9 @@ export class PeopleService {
       email: optionalString(doc.frontmatter.email),
       phone: optionalString(doc.frontmatter.phone),
       image,
-      imageSrc: image ? await this.localListPhotoSrc(image) : undefined,
+      imageSrc: image
+        ? photos.find(photo => photo.resource === image)?.listSrc ?? await this.localListPhotoSrc(image)
+        : undefined,
       body: doc.body,
       notes,
       social,

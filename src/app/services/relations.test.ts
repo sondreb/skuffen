@@ -6,7 +6,8 @@ import {
   demoRelationSuggestion,
   dismissRelationProposal,
   equivalentSuggestionIds,
-  filterPeopleByRelation,
+  searchPeople,
+  noteText,
   inverseWrite,
   peopleMatchingRelationKind,
   planAcceptedRelation,
@@ -109,27 +110,27 @@ test("filter people by relation kind", () => {
     ["ada-demo", "bea-demo"],
   );
   assert.deepEqual(peopleMatchingRelationKind([ada, bea, cal], "business"), []);
-  assert.equal(filterPeopleByRelation([ada, bea, cal], "sibling", "family").length, 2);
-  assert.equal(filterPeopleByRelation([ada, bea, cal], "Cal", "").length, 1);
+  assert.equal(searchPeople([ada, bea, cal], "sibling", "family").matches.length, 2);
+  assert.equal(searchPeople([ada, bea, cal], "Cal", "").matches.length, 1);
 });
 
 test("filter #family shows tagged people; name text still matches", () => {
   const ada = person({ slug: "ada-demo", title: "Ada Demo", tags: ["family"] });
   const bea = person({ slug: "bea-demo", title: "Bea Demo", tags: ["work"] });
   assert.deepEqual(
-    filterPeopleByRelation([ada, bea], "#family", "").map((item) => item.slug),
+    searchPeople([ada, bea], "#family", "").matches.map((item) => item.slug),
     ["ada-demo"],
   );
   assert.deepEqual(
-    filterPeopleByRelation([ada, bea], "# family", "").map((item) => item.slug),
+    searchPeople([ada, bea], "# family", "").matches.map((item) => item.slug),
     ["ada-demo"],
   );
   assert.deepEqual(
-    filterPeopleByRelation([ada, bea], "#family Bea", "").map((item) => item.slug),
+    searchPeople([ada, bea], "#family Bea", "").matches.map((item) => item.slug),
     [],
   );
   assert.deepEqual(
-    filterPeopleByRelation([ada, bea], "Bea", "").map((item) => item.slug),
+    searchPeople([ada, bea], "Bea", "").matches.map((item) => item.slug),
     ["bea-demo"],
   );
 });
@@ -224,4 +225,19 @@ test("never uploads and never stores tokens on a relation write", () => {
   const blob = JSON.stringify(write);
   assert.doesNotMatch(blob, /token|secret|password|api[_-]?key|authorization|bearer/i);
   assert.doesNotMatch(blob, /https?:\/\/|skuffen\.cloud/i);
+});
+
+test("search returns local context and omits generated OKF text", () => {
+  const ada = person({
+    email: "ada@example.com",
+    tags: ["friends"],
+    body: "# About\n\nNotes and social links for Ada Demo live beside this document.",
+    notes: [{ id: "coffee", path: "coffee.md", title: "Coffee", body: "Meet at the library.\n\nSee [ada-demo](/people/ada-demo/person.md).\n" }],
+  });
+  assert.equal(noteText(ada, ada.notes[0]!.body), "Meet at the library.");
+  assert.equal(searchPeople([ada], "LIBRARY #friends", "").details.get(ada.slug), "Note · Coffee");
+  assert.deepEqual(searchPeople([ada], "example.com", "").matches, [ada]);
+  for (const query of ["library #work", "live beside", "person.md"]) {
+    assert.deepEqual(searchPeople([ada], query, "").matches, []);
+  }
 });

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 230" fill="none">
+  <defs>
+    <linearGradient id="front" x2=".2" y2="1">
+      <stop stop-color="#9984ff"/><stop offset="1" stop-color="#6444dc"/>
+    </linearGradient>
+    <linearGradient id="side" x2="0" y2="1">
+      <stop stop-color="#7458e4"/><stop offset="1" stop-color="#472db1"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#e3dfff"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#6143bd" stop-opacity=".28"/><stop offset="1" stop-color="#6143bd" stop-opacity="0"/>
+    </radialGradient>
+    <path id="star" d="M0-10Q1-1 9 0 1 1 0 10-1 1-9 0-1-1 0-10"/>
+  </defs>
+  <ellipse cx="198" cy="207" rx="135" ry="20" fill="url(#shade)"/>
+  <g stroke="#9786ee" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="3 6">
+    <path d="M109 153C36 168 19 121 69 95S119 17 174 47"/>
+    <path d="M232 51C298-6 368 77 332 97s-25-32 15-17 24 78-64 82"/>
+  </g>
+  <g fill="#ac98ff">
+    <use href="#star" x="91" y="49"/><use href="#star" x="329" y="133"/>
+    <circle cx="133" cy="28" r="3"/><circle cx="361" cy="120" r="3"/>
+  </g>
+  <g fill="#ffb64f">
+    <use href="#star" x="297" y="29"/><use href="#star" x="69" y="131"/>
+    <circle cx="58" cy="82" r="3"/><circle cx="311" cy="171" r="3"/>
+  </g>
+  <path d="M100 137l21-48q3-8 14-8h130q11 0 14 8l21 48-15 54H115z" fill="url(#side)"/>
+  <path d="M111 131l16-40h146l16 40z" fill="#392094"/>
+  <!-- Three cards in the open drawer -->
+  <g transform="rotate(-17 153 115)">
+    <rect x="105" y="52" width="93" height="111" rx="11" fill="#beefe5" stroke="#7fcfc9" stroke-width="1.5"/>
+    <circle cx="147" cy="88" r="25" fill="#78cebf"/>
+    <path d="M126 101q19-18 40 0-17 24-40 0" fill="#106e7c"/>
+    <path d="M136 79h21v10q-1 9-7 9v5q-4 4-9 0v-8z" fill="#95523d"/>
+    <path d="M139 94q-15-20 1-22 22-5 20 9l-15 2-2 7q-6-5-4 4" fill="#322b50"/>
+  </g>
+  <g transform="rotate(17 246 115)">
+    <rect x="201" y="51" width="94" height="114" rx="11" fill="#ffe2c0" stroke="#f5b875" stroke-width="1.5"/>
+    <circle cx="254" cy="87" r="25" fill="#ffbc78"/>
+    <path d="M237 101q-3-32 17-32t16 35" fill="#773344"/>
+    <path d="M233 101q23-17 41 1-20 22-41-1" fill="#e35e51"/>
+    <path d="M243 83q10 0 14-7l5 12q-1 6-5 8v5q-4 4-9 0v-6q-6-3-5-12" fill="#ffba91"/>
+  </g>
+  <g transform="rotate(-5 200 96)">
+    <rect x="143" y="19" width="114" height="141" rx="13" fill="#9c87ec"/>
+    <rect x="143" y="16" width="114" height="141" rx="13" fill="url(#paper)" stroke="#c9bffa" stroke-width="1.5"/>
+    <circle cx="200" cy="63" r="34" fill="#d6cbff"/>
+    <path d="M174 85q8-12 26-12t26 12q-25 24-52 0" fill="#7654e0"/>
+    <path d="M187 50h26l-2 16q-2 6-6 7v7q-7 5-12 0v-9z" fill="#f5a67b"/>
+    <path d="M192 71q-7-1-9-13-6-5-1-11-1-8 9-8 5-7 13-2 11-4 12 5 6 7-3 11l-2-4q-5 6-18 4l-1 9q-6-5-5 0 0 3 5 4" fill="#383057"/>
+    <path d="M200 59v1m8-1v1m-7 7q2 2 5 0" stroke="#503141" stroke-width="2" stroke-linecap="round"/>
+    <path d="M170 110h60m-49 11h38" stroke="#b7a7ef" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <path d="M102 141l9-17h42l8 8h120l14 11z" fill="#d1c6ff"/>
+  <path d="M100 141q-1-9 8-9h184q9 0 8 9l-9 55q-2 12-14 12H123q-12 0-14-12z" fill="#5435c0"/>
+  <path d="M100 139q-1-9 8-9h184q9 0 8 9l-9 53q-2 12-14 12H123q-12 0-14-12z" fill="url(#front)"/>
+  <path d="M105 132h189" stroke="#c6baff" stroke-width="2" stroke-linecap="round"/>
+  <rect x="168" y="153" width="64" height="26" rx="6" fill="#4d32b0"/>
+  <rect x="168" y="150" width="64" height="25" rx="6" fill="#d4cbff"/>
+  <rect x="173" y="155" width="54" height="15" rx="2" fill="#fff"/>
+  <path d="M187 163h26" stroke="#aea0ee" stroke-width="3" stroke-linecap="round"/>
+</svg>

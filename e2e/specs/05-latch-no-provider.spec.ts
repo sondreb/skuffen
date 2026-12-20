@@ -33,7 +33,7 @@ test("no-provider research opens Menu, dismiss recovers the page", async ({ demo
   await expect(page.getByRole("heading", { name: "No people yet" })).toBeVisible();
 
   await page.getByRole("button", { name: "Add person" }).first().click();
-  await expect(page.getByRole("heading", { name: "Who?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add person" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { name: "No people yet" })).toBeVisible();
 

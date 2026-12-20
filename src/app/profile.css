@@ -1,0 +1,117 @@
+/* Focused sheets and person details */
+.sheet:not(.map-fill) { padding: 28px; border-radius: 16px; }
+.sheet:not(.map-fill) > .sheet-head, .card-form > h1 { margin-bottom: 24px; }
+.sheet.card-form, .sheet.capture-sheet {
+  max-width: 640px;
+  margin: 4vh auto;
+  box-shadow: 0 8px 36px #16103308;
+}
+.card-form .more-toggle { margin: 0 0 20px -10px; }
+.card-form .create-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  flex-direction: row-reverse;
+}
+.card-form .grid { row-gap: 0; }
+.card { background: transparent; border: none; padding: 0; }
+.file-nav .back { margin-left: -12px; color: var(--mute); }
+.nameplate { gap: 24px; margin: 20px 0 24px; }
+.nameplate .lede { margin: 4px 0; color: var(--mute); }
+.nameplate-copy, .card-panel, .sheet { overflow-wrap: anywhere; }
+.portrait { position: relative; }
+.portrait .camera {
+  position: absolute;
+  right: -4px;
+  top: 54px;
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 2px 6px #100d3014;
+}
+.portrait .camera:hover { background: var(--button); }
+.nameplate-actions .self-toggle { color: var(--mute); }
+.danger:hover, .error, .person-menu [data-delete-person-menu] { color: var(--danger); }
+.chips:empty { display: none; }
+.chips { font-size: 14px; }
+.tag-editor { margin: 10px 0 0; gap: 6px; }
+.tag-editor .person-tag { font-size: 13px; padding: 4px 10px; background: var(--accent-wash); color: var(--accent); border: 0; }
+.tag-add {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--mute);
+  width: 104px;
+  max-width: 100%;
+  border-radius: 7px;
+  border: 1px dashed var(--mat-sys-outline);
+  padding: 5px 8px;
+  margin: 0;
+}
+.tag-add:focus-within { width: 160px; border-style: solid; }
+.facts { flex-wrap: wrap; margin-bottom: 20px; }
+.facts button { background: var(--sidebar); border: 1px solid var(--line); }
+.facts button:first-child { color: var(--accent); background: var(--accent-wash); border-color: transparent; }
+.facts button[aria-pressed=true] { border-color: var(--accent-line); }
+.surface { padding: 20px; background: var(--sidebar); }
+.quick-note .row mat-form-field { flex: 1; margin: 0; }
+.card-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  margin: 14px 0 24px;
+}
+.card-tabs button {
+  position: relative;
+  height: 46px;
+  padding: 0 3px;
+  border-radius: 0;
+  font-weight: 500;
+  color: var(--mute);
+  outline-offset: -3px;
+}
+.card-tabs button.on { color: var(--accent); }
+.card-tabs button.on::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+}
+.card-panel h2 { color: var(--ink); font-size: 17px; text-transform: none; letter-spacing: -.02em; margin: 0; }
+.card-panel h3 { font-size: 15px; margin: 0; }
+.card-panel p { margin: 6px 0 0; }
+.card-panel .whisper { font-size: 14px; }
+.card-panel .threads, .card-panel .slips { margin: 0; align-content: start; min-width: 0; }
+.card-panel[data-card-panel="about"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 32px; }
+.card-panel > .prose { grid-column: 1/-1; margin: 0; }
+.threads > button { justify-self: start; }
+@media (max-width: 1100px) {
+  .nameplate { flex-wrap: wrap; gap: 16px; }
+  .card-tabs { gap: 12px; }
+  .card-tabs button { min-width: 90px; }
+}
+@media (max-width: 800px) {
+  .nameplate-actions { flex-wrap: wrap; }
+  .nameplate-copy { min-width: 120px; }
+  .card-panel[data-card-panel="about"], .split, .grid { grid-template-columns: minmax(0, 1fr); }
+  .sheet:not(.map-fill) { padding: 16px; }
+  .sheet-head { flex-wrap: wrap; }
+  .sheet.card-form { margin-top: 0; }
+  .card-form .sheet-head { gap: 4px; }
+}
+
+.profile-links { display: grid; gap: 24px; align-content: start; min-width: 0; }
+.connections h2 { margin-bottom: 8px; }
+.connections .person-card { padding: 6px 0; }
+.threads .grid { grid-template-columns: minmax(0, 1fr); }
+.card-panel .threads mat-form-field { width: 100%; }
+
+@media (max-width: 660px) {
+  .facts { display: grid; grid-template-columns: 1fr 1fr; }
+  .facts button { justify-content: flex-start; }
+  .card-tabs button { min-width: auto; padding: 0 8px; }
+  .card-tabs { gap: 4px; }
+}

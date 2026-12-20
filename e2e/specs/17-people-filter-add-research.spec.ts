@@ -23,7 +23,7 @@ test("left pane filters local people; Add person owns research and More spacing"
   await page.locator("[data-people-filter]").fill("Nobody");
   await page.locator("[data-people-filter]").press("Enter");
   await expect(page.locator("[data-name-proposal]")).toHaveCount(0);
-  await expect(sidebar.getByText("No one by that name in this graph.")).toBeVisible();
+  await expect(sidebar.getByText("No matches.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Proposed card — not saved yet" })).toHaveCount(0);
 
   await page.locator("[data-add-person='chrome']").click();

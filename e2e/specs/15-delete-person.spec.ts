@@ -119,7 +119,7 @@ test("confirm wipe removes profile image, gallery photos, and files under the pe
   await openDemo(page);
   await createAdaDemo(page);
 
-  await page.getByRole("button", { name: "Drop" }).click();
+  await page.getByRole("button", { name: "Attach" }).click();
   await page.locator("#skuffen-profile-file").setInputFiles({
     name: "portrait.png",
     mimeType: "image/png",

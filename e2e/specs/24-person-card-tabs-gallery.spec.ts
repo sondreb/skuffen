@@ -93,15 +93,8 @@ test("person card tabs become a scrollable strip on a narrow viewport", async ({
   await expect(tabs).toHaveCSS("flex-wrap", "nowrap");
   await expect(tabs).toHaveCSS("overflow-x", "auto");
 
-  const box = await tabs.evaluate((el) => ({
-    scrollWidth: el.scrollWidth,
-    clientWidth: el.clientWidth,
-    wrap: getComputedStyle(el).flexWrap,
-    overflowX: getComputedStyle(el).overflowX,
-  }));
-  expect(box.wrap).toBe("nowrap");
-  expect(box.overflowX).toBe("auto");
-  expect(box.scrollWidth).toBeGreaterThan(box.clientWidth);
+  // Measure after the people pane finishes expanding.
+  await expect.poll(() => tabs.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
 
   await tabs.getByRole("tab", { name: "Relations" }).click();
   await expect(tabs.getByRole("tab", { name: "Relations" })).toHaveAttribute("aria-selected", "true");

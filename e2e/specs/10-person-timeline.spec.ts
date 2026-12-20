@@ -27,9 +27,8 @@ test("empty card shows empty timeline copy; opening Timeline writes nothing", as
   await expect(page.locator("[data-timeline-kind]")).toHaveCount(0);
 
   const before = await diskSnapshot(page);
-  await page.locator("[data-demo='timeline']").click();
-  await expect(page.locator("[data-timeline-surface]")).toBeVisible();
-  await expect(page.getByText("Nothing is written by opening Timeline.")).toBeVisible();
+  await openPersonTab(page, "Timeline");
+  await expect(page.locator("[data-timeline]")).toBeVisible();
   await expect(page.getByText("No timeline yet.")).toBeVisible();
   const afterOpen = await diskSnapshot(page);
   expect(afterOpen).toEqual(before);
@@ -66,7 +65,7 @@ test("Accept of a note adds a timeline row; demo Ada tape has more than one kind
   await expect(page.locator("[data-timeline] [data-timeline-kind='place']")).toContainText("Place pin");
 
   const beforeClick = await diskSnapshot(page);
-  await page.locator("[data-demo='timeline']").click();
+  await openPersonTab(page, "Timeline");
   await page.locator("[data-timeline] [data-timeline-kind='note']").click();
   await expect(page.locator("[data-okf-path]").filter({ hasText: "Public park mention (demo)" })).toBeVisible();
   const afterClick = await diskSnapshot(page);

@@ -93,6 +93,8 @@ test("uncheck a proposed relation writes nothing", async ({ demoPage: page }) =>
   await openPersonTab(page, "Relations");
   await expect(page.locator("[data-relations-empty]")).toBeVisible();
   await expect(page.locator("[data-relation-row]")).toHaveCount(0);
+  await expect(page.locator("[data-suggestion-kind='photo']")).toHaveCount(0);
+  await expect(page.getByText("Saving selected facts…")).toHaveCount(0);
   const afterUncheck = await bundleFiles(page);
   expect(afterUncheck["people/ada-demo/relations.md"]).toBeUndefined();
   expect(afterUncheck["people/bea-demo/relations.md"]).toBeUndefined();
@@ -110,6 +112,7 @@ test("reject a proposed relation writes nothing", async ({ demoPage: page }) => 
   await page.locator("[data-demo='accept']").click();
   await openPersonTab(page, "Relations");
   await expect(page.locator("[data-relation-row]")).toHaveCount(0);
+  await expect(page.locator("[data-demo='accept']")).toHaveCount(0);
   const afterReject = await bundleFiles(page);
   expect(afterReject["people/ada-demo/relations.md"]).toBeUndefined();
   expect(afterReject["people/bea-demo/relations.md"]).toBeUndefined();

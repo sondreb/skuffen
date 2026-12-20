@@ -8,7 +8,6 @@
   <mat-toolbar class="chrome">
     <button
       #menuBtn
-      mat-button
       class="brand"
       type="button"
       [class.on]="menuOpen"
@@ -18,14 +17,15 @@
       aria-label="Menu"
       data-open-menu
     >
-      <img src="assets/skuffen-icon.png" alt="" />
-      <span class="brand-copy">
-        <strong>Skuffen</strong>
-        <span class="brand-count">{{ personCountLabel() }}</span>
-      </span>
-      @if (follow.pendingCount()) {
-        <span class="memory-count">{{ follow.pendingCount() }}</span>
-      }
+      <svg class="logo" aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
+        <rect x="7" y="2" width="20" height="9" rx="3" fill="#b8a8ff"/>
+        <rect x="4" y="7" width="26" height="12" rx="3" fill="#9277fa"/>
+        <path d="M1 15Q1 12 5 12h24q4 0 4 3l-2 13q-.5 4-5 4H8q-4 0-5-4Z" fill="#7051e8"/>
+        <path d="M12 20h10" stroke="white" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <strong>Skuffen</strong>
+      <app-icon name="down" />
+      @if (personCount()) { <span class="brand-count">{{ personCountLabel() }}</span> }
     </button>
 
     <div class="history-nav" data-nav-history>
@@ -69,72 +69,25 @@
       </button>
     </div>
 
-    <div class="tools">
-        <button
-          mat-button
-          type="button"
-          [class.on]="panel === 'create'"
-          (click)="startCreate()"
-          data-add-person="chrome"
-          [attr.data-demo]="demoMode ? 'put-someone-in' : null"
-        >
-          Add person
-        </button>
-        <button
-          mat-button
-          type="button"
-          [class.on]="panel === 'capture'"
-          (click)="openCapture()"
-          [attr.data-demo]="demoMode ? 'capture' : null"
-        >
-          Capture
-        </button>
-        <button
-          mat-button
-          type="button"
-          [class.on]="panel === 'places' || panel === 'place-create'"
-          (click)="openPlaces()"
-          data-open-places
-        >
-          Places
-        </button>
-        <button
-          mat-button
-          type="button"
-          [class.on]="panel === 'people'"
-          (click)="openPeople()"
-          data-open-people="chrome"
-        >
-          People
-        </button>
-        @if (!empty()) {
-          <button mat-button type="button" [class.on]="panel === 'map'" (click)="openMap()" data-open-map>
-            Map
-          </button>
-          <button mat-button type="button" [class.on]="panel === 'graph'" (click)="openGraph()" data-open-graph>
-            Graph
-          </button>
-          <button
-            mat-button
-            type="button"
-            [class.on]="panel === 'shuffle'"
-            (click)="openShuffle()"
-            [attr.data-demo]="demoMode ? 'shuffle' : null"
-          >
-            Shuffle
-          </button>
-          <button
-            mat-button
-            type="button"
-            [class.on]="panel === 'commitments'"
-            (click)="openCommitments()"
-            [attr.data-demo]="demoMode ? 'commitments' : null"
-          >
-            Commitments
-          </button>
-        }
-      </div>
-    </mat-toolbar>
+    <nav class="tools" aria-label="Views">
+      <button type="button" [class.on]="panel === 'people' || (panel === 'none' && !people.selectedPlace()) || panel === 'create' || panel === 'edit'"
+        (click)="openPeople()" data-open-people="chrome" title="People"><app-icon name="people" />People</button>
+      <button type="button" [class.on]="panel === 'places' || panel === 'place-create' || (panel === 'none' && !!people.selectedPlace())"
+        (click)="openPlaces()" data-open-places title="Places"><app-icon name="pin" />Places</button>
+      <button type="button" [class.on]="panel === 'map'" (click)="openMap()" data-open-map title="Map"><app-icon name="map" />Map</button>
+      <button type="button" [class.on]="panel === 'graph'" (click)="openGraph()" data-open-graph title="Graph"><app-icon name="graph" />Graph</button>
+    </nav>
+    <div class="actions">
+      <button type="button" class="secondary" [class.on]="panel === 'capture'" title="Capture (Ctrl+Shift+C)"
+        (click)="openCapture(people.selected()?.slug)" [attr.data-demo]="demoMode ? 'capture' : null">
+        <app-icon name="capture" />Capture
+      </button>
+      <button type="button" class="primary" (click)="startCreate()" data-add-person="chrome"
+        [disabled]="panel === 'create'" [attr.data-demo]="demoMode ? 'put-someone-in' : null">
+        <app-icon name="plus" />Add person
+      </button>
+    </div>
+  </mat-toolbar>
 
     @if (menuOpen) {
       <div class="menu-scrim" (pointerdown)="closeMenu()"></div>
@@ -294,6 +247,9 @@
       }
 
   <div class="workspace">
+    @if (!peoplePane.collapsed()) {
+      <button type="button" class="rail-scrim" aria-label="Close sidebar" (click)="peoplePane.toggle()"></button>
+    }
     <aside
       class="sidebar"
       [class.collapsed]="peoplePane.collapsed()"
@@ -301,217 +257,154 @@
       data-people-pane
       [attr.data-people-pane-collapsed]="peoplePane.collapsed() ? 'true' : 'false'"
     >
-        <div class="sidebar-tools">
-          <div class="sidebar-tools-primary">
-            <button
-              mat-icon-button
-              type="button"
-              class="pane-toggle"
-              data-people-pane-toggle
-              [attr.aria-expanded]="!peoplePane.collapsed()"
-              [attr.aria-label]="peoplePane.collapsed() ? 'Expand to names' : 'Collapse to photos'"
-              (click)="peoplePane.toggle()"
-            >
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                @if (peoplePane.collapsed()) {
-                  <path
-                    d="M6 3.5 L11 8 L6 12.5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                } @else {
-                  <path
-                    d="M10 3.5 L5 8 L10 12.5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                }
-              </svg>
-            </button>
-            <div
-              class="find-row"
-              data-people-filter-wrap
-              [class.open]="peoplePane.filterOpen() || !peoplePane.collapsed()"
-            >
-              @if (peoplePane.collapsed()) {
-                <button
-                  mat-icon-button
-                  type="button"
-                  class="find-icon"
-                  data-people-filter-toggle
-                  aria-label="Find person"
-                  [attr.aria-expanded]="peoplePane.filterOpen()"
-                  (click)="peoplePane.toggleFilter()"
-                >
-                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                    <circle
-                      cx="6.5"
-                      cy="6.5"
-                      r="4"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                    />
-                    <path
-                      d="M9.5 9.5 L13 13"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                </button>
-              }
-              <mat-form-field class="find" appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Find</mat-label>
-                <input
-                  matInput
-                  #findInput
-                  data-people-filter
-                  [ngModel]="query()"
-                  (ngModelChange)="query.set($event)"
-                  placeholder="Name or #tag"
-                  autocomplete="off"
-                  (focus)="peoplePane.openFilter()"
-                />
-              </mat-form-field>
-            </div>
-          </div>
-          <div
-            class="sort-row"
-            data-people-sort-wrap
-            [class.open]="peoplePane.sortOpen() || !peoplePane.collapsed()"
-            [attr.data-people-sort-method]="peopleSort.method()"
-          >
+      <div class="sidebar-tools">
+        <div class="sidebar-tools-primary">
+          <div class="find-row" data-people-filter-wrap [class.open]="peoplePane.filterOpen()">
             @if (peoplePane.collapsed()) {
-              <button
-                mat-icon-button
-                type="button"
-                class="sort-icon"
-                data-people-sort-toggle
-                aria-label="Sort people"
-                [attr.aria-expanded]="peoplePane.sortOpen()"
-                [attr.title]="peopleSortLabel(peopleSort.method())"
-                (click)="peoplePane.toggleSort()"
-              >
-                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                  <path
-                    d="M3 4.5 H13 M3 8 H10 M3 11.5 H7"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                  />
-                </svg>
+              <button class="icon-btn" type="button" data-people-filter-toggle aria-label="Find person"
+                [class.on]="query()" [attr.aria-expanded]="peoplePane.filterOpen()" (click)="focusFind()">
+                <app-icon name="search" />
               </button>
             }
-            <mat-form-field class="sort" appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Sort</mat-label>
-              <select
-                matNativeControl
-                data-people-sort
-                [ngModel]="peopleSort.method()"
-                (ngModelChange)="setPeopleSort($event)"
-                [attr.aria-label]="'Sort people, ' + peopleSortLabel(peopleSort.method())"
-                (focus)="peoplePane.openSort()"
-              >
-                @for (method of peopleSortMethods; track method) {
-                  <option [value]="method">{{ peopleSortLabel(method) }}</option>
-                }
-              </select>
-            </mat-form-field>
+            <div class="find">
+              <app-icon name="search" />
+              <input #findInput data-people-filter aria-label="Find" placeholder="Search people, notes…"
+                [ngModel]="query()" (ngModelChange)="query.set($event)"
+                (keydown)="onFindKey($event)" autocomplete="off" (focus)="peoplePane.openFilter()" />
+              @if (query()) {
+                <button type="button" aria-label="Clear search" (click)="query.set(''); focusFind()"><app-icon name="close" /></button>
+              } @else { <kbd>/</kbd> }
+            </div>
+          </div>
+          <button type="button" class="icon-btn pane-toggle" data-people-pane-toggle
+            [attr.aria-expanded]="!peoplePane.collapsed()"
+            [attr.aria-label]="peoplePane.collapsed() ? 'Expand to names' : 'Collapse to photos'"
+            [title]="peoplePane.collapsed() ? 'Expand sidebar' : 'Collapse sidebar'" (click)="peoplePane.toggle()">
+            <app-icon name="panel" />
+          </button>
+        </div>
+      </div>
+      <nav class="shortcuts" aria-label="Tools" (click)="dismissNarrowPane($event)">
+        <button class="group-title" type="button" [attr.aria-expanded]="toolsExpanded" (click)="toolsExpanded = !toolsExpanded">
+          Tools <app-icon name="down" />
+        </button>
+        @if (toolsExpanded || peoplePane.collapsed()) {
+          <button type="button" [class.on]="panel === 'commitments'" title="Commitments" aria-label="Commitments"
+            (click)="openCommitments()" [attr.data-demo]="demoMode ? 'commitments' : null">
+            <app-icon name="check" /><span>Commitments</span>
+          </button>
+          <button type="button" [class.on]="panel === 'shuffle'" title="Reconnect Shuffle" aria-label="Reconnect Shuffle"
+            (click)="openShuffle()" [attr.data-demo]="demoMode ? 'shuffle' : null">
+            <app-icon name="shuffle" /><span>Reconnect</span>
+          </button>
+          <button type="button" [class.on]="panel === 'brief'" title="Pre-meeting brief" aria-label="Pre-meeting brief"
+            [disabled]="!personCount()" (click)="openBrief()">
+            <app-icon name="brief" /><span>Pre-meeting brief</span>
+          </button>
+          <button type="button" [class.on]="panel === 'memory'" title="Memory" aria-label="Memory" (click)="openMemory()">
+            <app-icon name="memory" /><span>Memory</span>
+            @if (follow.pendingCount()) { <b class="memory-count">{{ follow.pendingCount() }}</b> }
+          </button>
+        }
+      </nav>
+      @if (personCount()) {
+        <div class="sort-row" data-people-sort-wrap [class.open]="peoplePane.sortOpen()"
+          [attr.data-people-sort-method]="peopleSort.method()">
+          @if (peoplePane.collapsed()) {
+            <button type="button" class="icon-btn" data-people-sort-toggle aria-label="Sort people"
+              [attr.aria-expanded]="peoplePane.sortOpen()" [title]="peopleSortLabel(peopleSort.method())"
+              (click)="peoplePane.toggleSort()"><app-icon name="sort" /></button>
+          }
+          <div class="sort">
+            <app-icon name="sort" />
+            <select data-people-sort [ngModel]="peopleSort.method()" (ngModelChange)="setPeopleSort($event)"
+              [attr.aria-label]="'Sort people, ' + peopleSortLabel(peopleSort.method())" (focus)="peoplePane.openSort()">
+              @for (method of peopleSortMethods; track method) {
+                <option [value]="method">{{ peopleSortLabel(method) }}</option>
+              }
+            </select>
           </div>
         </div>
-        <mat-chip-listbox
-          class="kind-filters"
-          data-relation-filters
-          aria-label="Filter by relation"
-          hideSingleSelectionIndicator
-          [value]="relationKindFilter() || 'all'"
-          (change)="onRelationKindFilterChange($event.value)"
-        >
-          <mat-chip-option value="all" data-relation-filter="all" (click)="setRelationKindFilter('')">
-            All
-          </mat-chip-option>
-          @for (kind of relationKinds; track kind) {
-            <mat-chip-option
-              [value]="kind"
-              [attr.data-relation-filter]="kind"
-              (click)="setRelationKindFilter(kind)"
-            >
-              {{ kindLabelForRelation(kind) }}
-            </mat-chip-option>
-          }
-        </mat-chip-listbox>
-        <nav class="people-list" aria-label="Everyone">
-          @if (query().trim() && filtered().length === 0) {
-            <p class="invite-line">
-              No one by that name in this graph.
-            </p>
-          }
-          @for (person of filtered(); track person.slug) {
-            <button
-              type="button"
-              class="person-card"
-              [class.on]="people.selected()?.slug === person.slug"
-              [attr.data-person-row]="person.slug"
-              [attr.data-self-card]="self.isSelf(person.slug) ? person.slug : null"
-              [attr.data-person-slug]="person.slug"
-              [attr.aria-label]="person.title"
-              [attr.title]="peoplePane.collapsed() ? person.title : null"
-              (click)="open(person)"
-              (contextmenu)="openPersonMenu($event, person)"
-              (dragover)="onCardDragOver($event)"
-              (drop)="onDropOnPerson($event, person)"
-            >
-              <span class="node">
-                @if (personPhotoUrl(person); as src) {
-                  <img [src]="src" alt="" />
-                } @else {
-                  {{ initials(person.title) }}
-                }
-              </span>
-              <span class="person-meta">
-                <b>{{ person.title }}</b>
-                <small>{{ personCue(person) }}</small>
-                @if (person.tags.length) {
-                  <span class="person-tags" data-person-list-tags>
-                    @for (tag of person.tags; track tag) {
-                      <span class="person-tag" [attr.data-person-list-tag]="tag">{{ tag }}</span>
-                    }
-                  </span>
-                }
-              </span>
+        <div class="kind-filters" data-relation-filters role="group" aria-label="Filter by relation">
+          @for (kind of filterKinds; track kind) {
+            <button type="button" [attr.data-relation-filter]="kind || 'all'" [attr.aria-pressed]="relationKindFilter() === kind"
+              [class.on]="relationKindFilter() === kind" (click)="setRelationKindFilter(kind)">
+              {{ kind ? kindLabelForRelation(kind) : 'All' }}
             </button>
           }
-          @if (demoMode && !empty()) {
-            <button
-              type="button"
-              class="demo-quiet"
-              (click)="seedDemoDuplicate()"
-              data-demo="put-matching-card"
-            >
-              Matching demo card
-            </button>
-          }
-        </nav>
-      </aside>
+        </div>
+      }
+      <nav class="people-list" aria-label="Everyone" (click)="dismissNarrowPane($event)" (keydown)="onPersonListKey($event)">
+        @if ((query().trim() || relationKindFilter()) && filtered().length === 0) {
+          <p class="invite-line">
+            No matches.
+            <button type="button" (click)="clearFilters()">Clear filters</button>
+          </p>
+        }
+        @for (person of filtered(); track person.slug) {
+          <button
+            type="button"
+            class="person-card"
+            [class.on]="people.selected()?.slug === person.slug"
+            [attr.data-person-row]="person.slug"
+            [attr.data-self-card]="self.isSelf(person.slug) ? person.slug : null"
+            [attr.data-person-slug]="person.slug"
+            [attr.aria-label]="person.title"
+            [attr.title]="peoplePane.collapsed() ? person.title : null"
+            (click)="open(person)"
+            (contextmenu)="openPersonMenu($event, person)"
+            (dragover)="onCardDragOver($event)"
+            (drop)="onDropOnPerson($event, person)"
+          >
+            <span class="node" [style.--hue]="avatarHue(person.slug)">
+              @if (personPhotoUrl(person); as src) {
+                <img loading="lazy" [src]="src" alt="" />
+              } @else {
+                {{ initials(person.title) }}
+              }
+            </span>
+            <span class="person-meta">
+              <b>{{ person.title }}</b>
+              @if (personCue(person); as cue) { <small>{{ cue }}</small> }
+              @if (person.tags.length) {
+                <span class="person-tags" data-person-list-tags>
+                  @for (tag of person.tags; track tag) {
+                    <span class="person-tag" [attr.data-person-list-tag]="tag">{{ tag }}</span>
+                  }
+                </span>
+              }
+            </span>
+          </button>
+        }
+        @if (demoMode && !empty()) {
+          <button
+            type="button"
+            class="demo-quiet"
+            (click)="seedDemoDuplicate()"
+            data-demo="put-matching-card"
+          >
+            Matching demo card
+          </button>
+        }
+      </nav>
+      <footer class="storage">
+        <span [title]="desktop ? people.bundleRoot() : 'Preview data stays in this browser. Tokens stay in this tab.'">
+          <app-icon [name]="desktop ? 'lock' : 'monitor'" />
+          <span>{{ desktop ? 'Local workspace' : 'Browser preview' }}</span>
+        </span>
+        <button type="button" class="icon-btn" (click)="setTheme(theme.resolved() === 'dark' ? 'light' : 'dark')"
+          [title]="theme.resolved() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'">
+          <app-icon [name]="theme.resolved() === 'dark' ? 'sun' : 'moon'" />
+        </button>
+      </footer>
+    </aside>
 
-    <main
+    <main #mainPane
       class="main well"
       [class.map-open]="panel === 'map'"
       [class.graph-open]="panel === 'graph'"
-      [class.people-open]="panel === 'people'"
+      [class.people-open]="(panel === 'people' || browsing()) && !empty()"
     >
-      @if (!desktop) {
-        <p class="ribbon">Preview people-graph stays in this tab. Tokens stay in this tab — never localStorage.</p>
-      }
       @if (people.error()) {
         <p class="ribbon error">{{ people.error() }}</p>
       }
@@ -597,7 +490,9 @@
           </header>
           @if (mapPins().length === 0) {
             <div class="map-empty" data-map-empty>
+              <app-icon name="map" />
               <p class="lede">No places yet</p>
+              <button mat-flat-button type="button" (click)="startCreatePlace()">Add place</button>
             </div>
           } @else {
             <div class="map-stage">
@@ -619,69 +514,64 @@
             </div>
           }
         </section>
-      } @else if (panel === "people") {
+      } @else if ((panel === "people" || browsing()) && !empty()) {
         <section class="sheet map-sheet map-fill" data-people-gallery>
           <header class="sheet-head map-chrome">
-            <h1>People</h1>
+            <h1>People <span aria-hidden="true">{{ filtered().length }}</span></h1>
             <div class="gallery-chrome-tools">
-              @if (people.people().length) {
-                <mat-form-field class="gallery-filter" appearance="outline" subscriptSizing="dynamic">
-                  <input
-                    matInput
-                    data-people-gallery-filter
-                    [ngModel]="galleryQuery()"
-                    (ngModelChange)="galleryQuery.set($event)"
-                    placeholder="Name or #tag"
-                    autocomplete="off"
-                  />
-                </mat-form-field>
-                <div class="gallery-modes" role="group" aria-label="Layout">
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    [class.on]="galleryMode() === 'large'"
-                    [attr.aria-pressed]="galleryMode() === 'large'"
-                    data-people-gallery-mode="large"
-                    (click)="galleryMode.set('large')"
-                  >
-                    Large
-                  </button>
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    [class.on]="galleryMode() === 'dense'"
-                    [attr.aria-pressed]="galleryMode() === 'dense'"
-                    data-people-gallery-mode="dense"
-                    (click)="galleryMode.set('dense')"
-                  >
-                    Dense
-                  </button>
+              @if (peoplePane.collapsed()) {
+                <div class="find">
+                  <app-icon name="search" />
+                  <input data-people-gallery-filter aria-label="Search gallery" [ngModel]="query()"
+                    (ngModelChange)="query.set($event)" (keydown)="onFindKey($event)" placeholder="Search people, notes…" />
                 </div>
               }
-              <button mat-button type="button" (click)="leaveSheet()">Back</button>
+              @if (query() || relationKindFilter()) {
+                <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
+              }
+              <div class="gallery-modes" role="group" aria-label="Layout">
+                @for (mode of galleryModes; track mode) {
+                  <button class="icon-btn" type="button" [class.on]="galleryMode() === mode"
+                    [attr.aria-pressed]="galleryMode() === mode" [attr.data-people-gallery-mode]="mode"
+                    [title]="mode === 'large' ? 'Grid view' : 'Compact list'" (click)="galleryMode.set(mode)">
+                    <app-icon [name]="mode === 'large' ? 'grid' : 'list'" />
+                  </button>
+                }
+              </div>
             </div>
           </header>
-          @if (people.people().length === 0) {
-            <div class="map-empty" data-people-gallery-empty>
-              <p class="lede">No people yet</p>
-            </div>
-          } @else {
-            <div
-              class="map-stage people-gallery-stage"
-              data-people-gallery-stage
-              [attr.data-people-gallery-layout]="galleryMode()"
-            >
-              <app-people-gallery
-                [people]="galleryPeople()"
-                [mode]="galleryMode()"
-                [selectedSlug]="people.selected()?.slug || null"
-                (openPerson)="openBySlug($event)"
-              />
-              @if (galleryQuery().trim() && galleryPeople().length === 0) {
-                <p class="gallery-none" data-people-gallery-none>No matches.</p>
-              }
-            </div>
+          @if (notice) {
+            <p class="notice invite-line">{{ notice }}</p>
           }
+          @if (mergeCandidates().length) {
+            <p class="notice invite-line merge-banner">
+              {{ mergeCandidates().length === 1 ? "Two cards" : "Some cards" }}
+              may be the same person. Review the merge proposal — nothing merges until you Accept.
+              <button mat-flat-button
+                type="button"
+                (click)="openMergeReview()"
+                [attr.data-demo]="demoMode ? 'merge-review' : null"
+              >
+                Review merge
+              </button>
+            </p>
+          }
+          <div
+            class="map-stage people-gallery-stage"
+            data-people-gallery-stage
+            [attr.data-people-gallery-layout]="galleryMode()"
+          >
+            <app-people-gallery
+              [people]="filtered()"
+              [details]="search().details"
+              [mode]="galleryMode()"
+              [selectedSlug]="people.selected()?.slug || null"
+              (openPerson)="openBySlug($event)"
+            />
+            @if (filtered().length === 0) {
+              <p class="gallery-none" role="status" data-people-gallery-none>No matches.</p>
+            }
+          </div>
         </section>
       } @else if (panel === "graph") {
         <section class="sheet map-sheet map-fill" data-people-graph>
@@ -691,7 +581,9 @@
           </header>
           @if (graphNodes().length === 0) {
             <div class="map-empty" data-graph-empty>
+              <app-icon name="graph" />
               <p class="lede">No people yet</p>
+              <button mat-flat-button type="button" (click)="startCreate()">Add person</button>
             </div>
           } @else {
             <div class="map-stage graph-stage">
@@ -722,6 +614,7 @@
           </header>
           @if (people.places().length === 0) {
             <div class="map-empty" data-places-empty>
+              <app-icon name="pin" />
               <p class="lede">{{ placesEmptyCopy.lede }}</p>
             </div>
           } @else {
@@ -733,6 +626,7 @@
                   [attr.data-place-row]="place.slug"
                   (click)="openPlaceCard(place)"
                 >
+                  <span class="node"><app-icon name="pin" /></span>
                   <span class="person-meta">
                     <b>{{ place.title }}</b>
                     <small>
@@ -752,7 +646,7 @@
         </section>
       } @else if (panel === "place-create") {
         <section class="sheet card-form" data-create-place>
-          <h1>Where?</h1>
+          <h1>Add place</h1>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Name</mat-label>
             <input matInput [(ngModel)]="placeDraft.title" name="place-name" autocomplete="off" data-place-name />
@@ -1381,7 +1275,7 @@
               (ngModelChange)="captureNote = $event"
               name="capture-note"
               rows="5"
-              placeholder="Met Ada Demo at Golden Gate Park Tuesday. Follow up about the land-plot."
+              placeholder="Who did you meet? What do you want to remember?"
               [attr.data-demo]="demoMode ? 'capture-note' : null"
             ></textarea>
           </mat-form-field>
@@ -1478,33 +1372,29 @@
           }
         </section>
       } @else if (panel === "create" || panel === "edit") {
-        <section class="sheet card-form" data-create-form>
-          <h1>{{ panel === "create" ? "Who?" : "Edit card" }}</h1>
+        <form ngNoForm class="sheet card-form" data-create-form (submit)="$event.preventDefault(); saveDraft()">
+          <header class="sheet-head">
+            <h1>{{ panel === "create" ? "Add person" : "Edit person" }}</h1>
+            @if (panel === "create") {
+              <button mat-button type="button" data-ai-search (click)="researchDraftName()"
+                [disabled]="!draft.title.trim() || providers.busy()" [attr.data-demo]="demoMode ? 'ai-search' : null">
+                <app-icon name="spark" /> {{ providers.busy() ? "Searching…" : "AI Powered Search" }}
+              </button>
+            }
+          </header>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Name</mat-label>
             <input matInput #nameField [(ngModel)]="draft.title" name="person-name" autocomplete="off" />
           </mat-form-field>
-          @if (panel === "create") {
-            <button
-              mat-stroked-button
-              type="button"
-              data-ai-search
-              (click)="researchDraftName()"
-              [disabled]="!draft.title.trim() || providers.busy()"
-              [attr.data-demo]="demoMode ? 'ai-search' : null"
-            >
-              {{ providers.busy() ? "Searching…" : "AI Powered Search" }}
-            </button>
-          }
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>How you know them</mat-label>
+            <input matInput [(ngModel)]="draft.description" />
+          </mat-form-field>
           @if (actionError) {
             <p class="error">{{ actionError }}</p>
           }
           @if (showMore || panel === "edit") {
             <div class="grid">
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>How you know them</mat-label>
-                <input matInput [(ngModel)]="draft.description" />
-              </mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Given name</mat-label>
                 <input matInput [(ngModel)]="draft.givenName" />
@@ -1527,21 +1417,20 @@
               <textarea matInput [(ngModel)]="draft.body" rows="5"></textarea>
             </mat-form-field>
           } @else {
-            <button mat-button class="more-toggle" type="button" data-create-more (click)="showMore = true">More</button>
+            <button mat-button class="more-toggle" type="button" data-create-more (click)="showMore = true"><app-icon name="down" /> More details</button>
           }
           <div class="row create-actions">
             <button
               mat-flat-button
-              type="button"
-              (click)="saveDraft()"
-              [disabled]="!draft.title.trim()"
+              type="submit"
+              [disabled]="savingPerson || !draft.title.trim()"
               [attr.data-demo]="demoMode ? 'save-person' : null"
             >
               {{ panel === "create" ? "Add person" : "Save" }}
             </button>
             <button mat-button type="button" (click)="leaveSheet()">Cancel</button>
           </div>
-        </section>
+        </form>
       } @else if (panel === "propose") {
         <section class="sheet propose-sheet" data-name-proposal>
           <header class="sheet-head">
@@ -1788,9 +1677,10 @@
           </article>
         </section>
       } @else if (empty()) {
-        <section class="invite">
-          <img src="assets/skuffen-icon.png" alt="Skuffen" />
+        <section class="invite" data-people-gallery data-people-gallery-empty>
+          <img src="assets/drawer.svg" alt="" />
           <h1>No people yet</h1>
+          <p class="lede">Add your first connection to start building your network.</p>
           @if (notice) {
             <p class="notice">{{ notice }}</p>
           }
@@ -1801,10 +1691,10 @@
               data-add-person="empty"
               [attr.data-demo]="demoMode ? 'put-someone-in' : null"
             >
-              Add person
+              <app-icon name="plus" /> Add person
             </button>
             <button mat-stroked-button type="button" (click)="openCapture()" [attr.data-demo]="demoMode ? 'capture-empty' : null">
-              Capture a note
+              <app-icon name="capture" /> Capture a note
             </button>
           </div>
           @if (demoMode) {
@@ -1821,7 +1711,7 @@
       } @else if (people.selected(); as person) {
         <section class="file">
           <nav class="file-nav">
-            <button mat-button class=" back" type="button" data-leave-person (click)="closeFile()">People</button>
+            <button mat-button class="back" type="button" data-leave-person (click)="closeFile()"><app-icon name="back" /> People</button>
           </nav>
 
           <article class="card">
@@ -1846,7 +1736,7 @@
                 data-profile-image
                 [class.busy]="dioramaBusy"
               >
-                <span class="portrait-frame">
+                <span class="portrait-frame" [style.--hue]="avatarHue(person.slug)">
                   @if (personPhotoUrl(person); as src) {
                     <button
                       type="button"
@@ -1861,12 +1751,11 @@
                     {{ initials(person.title) }}
                   }
                 </span>
-                <button mat-stroked-button
-                  type="button"
-                  (click)="pickProfileImage()"
-                  [attr.data-demo]="demoMode ? 'set-profile-image' : null"
-                >
-                  {{ person.image ? "Change profile image" : "Set profile image" }}
+                <button type="button" class="camera icon-btn" (click)="pickProfileImage()"
+                  [title]="person.image ? 'Change profile image' : 'Set profile image'"
+                  [attr.aria-label]="person.image ? 'Change profile image' : 'Set profile image'"
+                  [attr.data-demo]="demoMode ? 'set-profile-image' : null">
+                  <app-icon name="camera" />
                 </button>
                 @if (canOfferDiorama(person)) {
                   <button mat-stroked-button
@@ -1880,8 +1769,7 @@
                 }
               </div>
               <div class="nameplate-copy">
-                <p class="kicker">{{ person.path }}</p>
-                <h1>{{ person.title }}</h1>
+                <h1 [title]="person.path">{{ person.title }}</h1>
                 @if (self.isSelf(person.slug)) {
                   <p class="self-line" data-self-badge>This is me</p>
                 }
@@ -1924,19 +1812,12 @@
                       </button>
                     </span>
                   }
-                  <mat-form-field class="tag-add" appearance="outline" subscriptSizing="dynamic">
-                    <mat-label>Add tag</mat-label>
-                    <input
-                      matInput
-                      data-person-tag-input
-                      name="person-tag"
-                      [ngModel]="tagDraft"
-                      (ngModelChange)="onTagDraftChange($event)"
-                      (keydown)="onTagKey($event)"
-                      placeholder="Add tag"
-                      autocomplete="off"
-                    />
-                  </mat-form-field>
+                  <label class="tag-add">
+                    <app-icon name="tag" />
+                    <input data-person-tag-input name="person-tag" [ngModel]="tagDraft"
+                      (ngModelChange)="onTagDraftChange($event)" (keydown)="onTagKey($event)"
+                      aria-label="Add tag" placeholder="Add tag" autocomplete="off" />
+                  </label>
                   @if (tagSuggestionsFor(person).length) {
                     <ul class="tag-suggest" data-person-tag-suggest-list>
                       @for (item of tagSuggestionsFor(person); track item) {
@@ -1955,7 +1836,7 @@
                 </div>
               </div>
               <div class="nameplate-actions">
-                <button mat-stroked-button type="button" (click)="startEdit()">Edit</button>
+                <button mat-stroked-button type="button" (click)="startEdit()"><app-icon name="capture" /> Edit</button>
                 @if (!self.selfSlug()) {
                   <button mat-stroked-button
                     type="button"
@@ -1967,68 +1848,34 @@
                     This is me
                   </button>
                 }
-                <button mat-flat-button color="warn"
+                <button class="icon-btn danger" title="Delete person" aria-label="Delete person"
                   type="button"
                   (click)="askDelete(person)"
                   data-delete-person
                 >
-                  Delete
+                  <app-icon name="trash" />
                 </button>
               </div>
             </header>
 
-            <div class="facts" role="tablist">
-              <button mat-stroked-button type="button" [class.on]="fact === 'drop'" (click)="setFact('drop')">Drop</button>
-              <button mat-stroked-button type="button" [class.on]="fact === 'pin'" (click)="setFact('pin')" [attr.data-demo]="demoMode ? 'pin' : null">
-                Pin
+            <div class="facts" role="group" aria-label="Person actions">
+              <button type="button" [attr.aria-pressed]="fact === 'note'" (click)="setFact('note')">
+                <app-icon name="capture" />Note
               </button>
-              <button mat-stroked-button type="button" [class.on]="fact === 'note'" (click)="setFact('note')">Note</button>
-              <button mat-stroked-button
-                type="button"
-                [class.on]="fact === 'suggest'"
-                (click)="setFact('suggest')"
-                [attr.data-demo]="demoMode ? 'suggest' : null"
-              >
-                Suggest
+              <button type="button" [attr.aria-pressed]="fact === 'drop'" (click)="setFact('drop')" title="Drop a photo or file">
+                <app-icon name="clip" />Attach
               </button>
-              <button mat-stroked-button
-                type="button"
-                [class.on]="fact === 'timeline'"
-                (click)="openTimeline()"
-                [attr.data-demo]="demoMode ? 'timeline' : null"
-              >
-                Timeline
+              <button type="button" [attr.aria-pressed]="fact === 'pin'" (click)="setFact('pin')" [attr.data-demo]="demoMode ? 'pin' : null">
+                <app-icon name="pin" />Pin
               </button>
-            </div>
-            <div class="card-go">
-              <button mat-stroked-button
-                type="button"
-                [class.on]="fact === 'commitments'"
-                (click)="openCardCommitments()"
-                [attr.data-demo]="demoMode ? 'card-commitments' : null"
-              >
-                Commitments
+              <button type="button" [attr.aria-pressed]="fact === 'suggest'" (click)="setFact('suggest')" [attr.data-demo]="demoMode ? 'suggest' : null">
+                <app-icon name="spark" />Suggest
               </button>
-              <button mat-stroked-button
-                type="button"
-                (click)="openBrief(person.slug)"
-                [attr.data-demo]="demoMode ? 'brief' : null"
-              >
-                Brief
+              <button type="button" (click)="openBrief(person.slug)" [attr.data-demo]="demoMode ? 'brief' : null">
+                <app-icon name="brief" />Brief
               </button>
-              <button mat-stroked-button
-                type="button"
-                (click)="openCapture(person.slug)"
-                [attr.data-demo]="demoMode ? 'capture-card' : null"
-              >
-                Capture
-              </button>
-              <button mat-stroked-button
-                type="button"
-                (click)="openShuffle(person.slug)"
-                [attr.data-demo]="demoMode ? 'shuffle-card' : null"
-              >
-                Reconnect
+              <button type="button" (click)="openShuffle(person.slug)" [attr.data-demo]="demoMode ? 'shuffle-card' : null">
+                <app-icon name="shuffle" />Reconnect
               </button>
             </div>
 
@@ -2120,12 +1967,17 @@
                 </div>
               </div>
             } @else if (fact === "note") {
+              @let draftNote = quickNote(person.slug);
               <form class="surface quick-note" (submit)="$event.preventDefault(); addNote()">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <mat-label>Note</mat-label>
                   <textarea
                     matInput
-                    [(ngModel)]="noteBody"
+                    #noteField
+                    [disabled]="savingNote"
+                    (keydown.control.enter)="addNote()"
+                    (keydown.meta.enter)="addNote()"
+                    [(ngModel)]="draftNote.body"
                     name="quick-note"
                     rows="3"
                     placeholder="A line about them"
@@ -2134,9 +1986,9 @@
                 <div class="row">
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
                     <mat-label>Title</mat-label>
-                    <input matInput [(ngModel)]="noteTitle" name="quick-note-title" placeholder="Title (optional)" />
+                    <input matInput [disabled]="savingNote" [(ngModel)]="draftNote.title" name="quick-note-title" placeholder="Title (optional)" />
                   </mat-form-field>
-                  <button mat-flat-button type="submit" [disabled]="!noteBody.trim()">Pin note</button>
+                  <button mat-flat-button type="submit" title="Pin note (Ctrl+Enter)" [disabled]="savingNote || !draftNote.body.trim()">Pin note</button>
                 </div>
               </form>
             } @else if (fact === "suggest") {
@@ -2144,19 +1996,19 @@
                 <div class="row">
                   <button mat-stroked-button
                     type="button"
-                    (click)="ask()"
-                    [disabled]="providers.busy()"
+                    (click)="requestSuggestions('ask')"
+                    [disabled]="!!suggestionTask || providers.busy()"
                     [attr.data-demo]="demoMode ? 'suggest-facts' : null"
                   >
-                    {{ providers.busy() ? "Listening…" : "Suggest facts" }}
+                    {{ suggestionTask === 'ask' ? "Loading…" : "Suggest facts" }}
                   </button>
                   <button mat-flat-button
                     type="button"
-                    (click)="research()"
-                    [disabled]="providers.busy()"
+                    (click)="requestSuggestions('research')"
+                    [disabled]="!!suggestionTask || providers.busy()"
                     [attr.data-demo]="demoMode ? 'research' : null"
                   >
-                    {{ providers.busy() ? "Searching…" : "Research with " + providerLabel() }}
+                    {{ suggestionTask === 'research' ? "Searching…" : "Research with " + providerLabel() }}
                   </button>
                   @if (bothProviders()) {
                     <div class="provider-switch">
@@ -2199,11 +2051,14 @@
                 @if (providers.error()) {
                   <p class="error">{{ providers.error() }}</p>
                 }
-                @if (visibleSuggestions().length) {
-                  <p class="whisper">Nothing is written until you accept.</p>
+                @if (suggestionTask === "ask" || suggestionTask === "research") {
+                  <p role="status" class="whisper">Updating suggestions…</p>
+                } @else if (visibleSuggestions().length) {
+                  <p class="whisper" role="status">{{ suggestionTask === "saving" ? "Saving selected facts…" : "Nothing is written until you accept." }}</p>
                   <label class="follow-line">
                     <input
                       type="checkbox"
+                      [disabled]="!!suggestionTask"
                       [ngModel]="allVisibleSuggestionsChecked()"
                       (ngModelChange)="selectAllVisibleSuggestions($event)"
                     />
@@ -2219,6 +2074,7 @@
                         <label class="follow-line">
                           <input
                             type="checkbox"
+                            [disabled]="!!suggestionTask"
                             [ngModel]="checkedSuggestionIds.has(item.id)"
                             (ngModelChange)="toggleSuggestionCheck(item.id, $event)"
                           />
@@ -2247,7 +2103,7 @@
                             }
                           </span>
                         </label>
-                        <button mat-button type="button" (click)="reject(item)">Delete</button>
+                        <button mat-button type="button" [disabled]="!!suggestionTask" (click)="reject(item)">Delete</button>
                       </article>
                     }
                   </div>
@@ -2255,10 +2111,10 @@
                     <button mat-flat-button
                       type="button"
                       (click)="acceptCheckedSuggestions()"
-                      [disabled]="!hasCheckedSuggestions()"
+                      [disabled]="!!suggestionTask || !hasCheckedSuggestions()"
                       [attr.data-demo]="demoMode ? 'accept' : null"
                     >
-                      Accept selected
+                      {{ suggestionTask === "saving" ? "Saving…" : "Accept selected" }}
                     </button>
                   </div>
                 } @else if (showSuggestEmpty()) {
@@ -2270,22 +2126,6 @@
                   <p class="whisper">No proposals yet.</p>
                 }
               </div>
-            } @else if (fact === "timeline") {
-              <div class="surface" data-timeline-surface>
-                <p class="whisper">Nothing is written by opening Timeline.</p>
-              </div>
-            } @else if (fact === "commitments") {
-              <div class="surface" data-commitments-surface>
-                <div class="row">
-                  <button mat-stroked-button
-                    type="button"
-                    (click)="openCommitments(person.slug)"
-                    [attr.data-demo]="demoMode ? 'card-open-commitments' : null"
-                  >
-                    Propose from a note
-                  </button>
-                </div>
-              </div>
             }
 
             <div
@@ -2295,8 +2135,7 @@
               aria-label="Person card sections"
             >
               @for (section of cardSections; track section) {
-                <button mat-stroked-button
-                  type="button"
+                <button type="button"
                   role="tab"
                   [id]="cardTabId(section)"
                   [attr.data-card-tab]="section"
@@ -2321,15 +2160,16 @@
               [hidden]="cardSection !== 'about'"
               tabindex="0"
             >
-              @if (hasAbout(person)) {
-                <p class="prose">{{ person.body }}</p>
+              @if (aboutText(person); as about) {
+                <p class="prose">{{ about }}</p>
               }
               <section class="slips">
                 <h2>Notes</h2>
                 @for (note of person.notes; track note.id) {
                   <article [attr.data-okf-path]="note.path">
                     <h3>{{ note.title }}</h3>
-                    <p>{{ note.body }}</p>
+                    @let text = noteText(person, note.body);
+                    @if (note.title !== text) { <p>{{ text }}</p> }
                     @if (provenanceLine(note.provenance); as line) {
                       <p class="whisper provenance" data-provenance>{{ line }}</p>
                     }
@@ -2339,47 +2179,63 @@
                   <p class="whisper">No notes yet.</p>
                 }
               </section>
-              <section class="threads">
-                <h2>Threads</h2>
-                @for (item of person.social; track item.id) {
-                  <article [attr.data-okf-path]="item.path">
-                    <h3>{{ item.title }}</h3>
-                    <p>{{ item.network }} {{ item.handle }}</p>
-                    @if (item.url) {
-                      <a [href]="item.url" target="_blank" rel="noreferrer">{{ item.url }}</a>
+              <div class="profile-links">
+                @if (person.relations.length) {
+                  <section class="connections">
+                    <h2>Connections</h2>
+                    @for (edge of person.relations.slice(0, 5); track edge.slug + edge.kind + edge.role) {
+                      <button type="button" class="person-card" (click)="openBySlug(edge.slug)">
+                        <span class="node" [style.--hue]="avatarHue(edge.slug)">{{ initials(edge.title) }}</span>
+                        <span class="person-meta"><b>{{ edge.title }}</b><small>{{ roleLabelForRelation(edge.role) }}</small></span>
+                      </button>
                     }
-                    @if (provenanceLine(item.provenance); as line) {
-                      <p class="whisper provenance" data-provenance>{{ line }}</p>
+                    @if (person.relations.length > 5) {
+                      <button type="button" mat-button (click)="selectCardSection('relations')">All {{ person.relations.length }} connections</button>
                     }
-                    <button mat-button type="button" (click)="removeSocial(item.path)">Delete</button>
-                  </article>
+                  </section>
                 }
-                @if (!person.social.length && !addingSocial) {
-                  <p class="whisper">No threads yet.</p>
-                }
-                @if (addingSocial) {
-                  <div class="grid">
-                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                      <mat-label>Network</mat-label>
-                      <input matInput [(ngModel)]="socialNetwork" placeholder="linkedin" />
-                    </mat-form-field>
-                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                      <mat-label>Handle</mat-label>
-                      <input matInput [(ngModel)]="socialHandle" />
-                    </mat-form-field>
-                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                      <mat-label>URL</mat-label>
-                      <input matInput [(ngModel)]="socialUrl" />
-                    </mat-form-field>
-                  </div>
-                  <div class="row">
-                    <button mat-stroked-button type="button" (click)="addSocial()">Save thread</button>
-                    <button mat-button type="button" (click)="addingSocial = false">Cancel</button>
-                  </div>
-                } @else {
-                  <button mat-button type="button" (click)="addingSocial = true">Add a thread</button>
-                }
-              </section>
+                <section class="threads">
+                  <h2>Threads</h2>
+                  @for (item of person.social; track item.id) {
+                    <article [attr.data-okf-path]="item.path">
+                      <h3>{{ item.title }}</h3>
+                      <p>{{ item.network }} {{ item.handle }}</p>
+                      @if (item.url) {
+                        <a [href]="item.url" target="_blank" rel="noreferrer">{{ item.url }}</a>
+                      }
+                      @if (provenanceLine(item.provenance); as line) {
+                        <p class="whisper provenance" data-provenance>{{ line }}</p>
+                      }
+                      <button mat-button type="button" (click)="removeSocial(item.path)">Delete</button>
+                    </article>
+                  }
+                  @if (!person.social.length && !addingSocial) {
+                    <p class="whisper">No threads yet.</p>
+                  }
+                  @if (addingSocial) {
+                    <div class="grid">
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Network</mat-label>
+                        <input matInput [(ngModel)]="socialNetwork" placeholder="linkedin" />
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Handle</mat-label>
+                        <input matInput [(ngModel)]="socialHandle" />
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>URL</mat-label>
+                        <input matInput [(ngModel)]="socialUrl" />
+                      </mat-form-field>
+                    </div>
+                    <div class="row">
+                      <button mat-stroked-button type="button" (click)="addSocial()">Save thread</button>
+                      <button mat-button type="button" (click)="addingSocial = false">Cancel</button>
+                    </div>
+                  } @else {
+                    <button mat-button type="button" (click)="addingSocial = true">Add a thread</button>
+                  }
+                </section>
+              </div>
             </div>
 
             <div
@@ -2547,7 +2403,11 @@
               tabindex="0"
             >
               <section class="slips" id="person-commitments" data-commitments>
-                <h2>Commitments</h2>
+                <header class="sheet-head">
+                  <h2>Commitments</h2>
+                  <button mat-stroked-button type="button" (click)="openCommitments(person.slug)"
+                    [attr.data-demo]="demoMode ? 'card-open-commitments' : null">Propose from a note</button>
+                </header>
                 @for (row of selectedCommitments(); track row.id) {
                   <article
                     class="commitment-row"
@@ -2768,37 +2628,6 @@
               (change)="onDocumentFileChosen($event)"
             />
           </article>
-        </section>
-      } @else if (browsing()) {
-        <section class="browse">
-          @if (notice) {
-            <p class="notice invite-line">{{ notice }}</p>
-          }
-          @if (mergeCandidates().length) {
-            <p class="notice invite-line merge-banner">
-              {{ mergeCandidates().length === 1 ? "Two cards" : "Some cards" }}
-              may be the same person. Review the merge proposal — nothing merges until you Accept.
-              <button mat-flat-button
-                type="button"
-                (click)="openMergeReview()"
-                [attr.data-demo]="demoMode ? 'merge-review' : null"
-              >
-                Review merge
-              </button>
-            </p>
-          }
-          @if (people.people().length) {
-            <p class="hint-line" data-demo="shuffle-banner">
-              <button mat-button
-                type="button"
-                (click)="openShuffle()"
-                [attr.data-demo]="demoMode ? 'shuffle-banner' : null"
-              >
-                Reconnect Shuffle
-              </button>
-            </p>
-          }
-          <p class="browse-empty">Select someone from the list.</p>
         </section>
       }
     </main>

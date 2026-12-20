@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
+import { IconComponent } from "./icon.component";
 import { FormsModule } from "@angular/forms";
 import { MATERIAL_IMPORTS } from "./material";
 import { DEMO_COMMITMENTS, DEMO_MERGE, DEMO_SHUFFLE, isDemoMode } from "./demo-mode";
@@ -28,7 +29,8 @@ import {
 import { PeopleGraphComponent } from "./graph/people-graph.component";
 import { PeopleGalleryComponent } from "./gallery/people-gallery.component";
 import {
-  filterPeopleForGallery,
+  avatarHue,
+  PEOPLE_GALLERY_MODES,
   type PeopleGalleryMode,
 } from "./gallery/people-gallery";
 import type {
@@ -142,7 +144,6 @@ import {
 import {
   TIMELINE_EMPTY,
   buildPersonTimeline,
-  timelineOpenWrites,
   type TimelineEvent,
 } from "./services/timeline";
 import {
@@ -187,7 +188,9 @@ import {
   RELATION_KINDS,
   collapseEquivalentSuggestions,
   equivalentSuggestionIds,
-  filterPeopleByRelation,
+  searchPeople,
+  aboutText,
+  noteText,
   otherPeopleForRelation,
   relationKindLabel,
   relationOfferKey,
@@ -235,11 +238,12 @@ type SpeechSession = {
   continuous: boolean;
   start: () => void;
 };
-type FactSurface = "none" | "drop" | "pin" | "note" | "suggest" | "timeline" | "commitments";
+type FactSurface = "none" | "drop" | "pin" | "note" | "suggest";
 
 @Component({
   selector: "app-root",
   imports: [
+    IconComponent,
     FormsModule,
     ...MATERIAL_IMPORTS,
     PeopleMapComponent,
@@ -248,7 +252,7 @@ type FactSurface = "none" | "drop" | "pin" | "note" | "suggest" | "timeline" | "
     ImagePreviewComponent,
   ],
   templateUrl: "./app.component.html",
-  styleUrl: "./app.component.css",
+  styleUrls: ["./workspace.css", "./app.component.css", "./profile.css"],
 })
 export class AppComponent implements OnInit, OnDestroy {
   readonly people = inject(PeopleService);
@@ -271,7 +275,12 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>("nameField");
 
   readonly query = signal("");
-  readonly galleryQuery = signal("");
+  toolsExpanded = true;
+  readonly galleryModes = PEOPLE_GALLERY_MODES;
+  readonly avatarHue = avatarHue;
+  readonly filterKinds = ["", ...RELATION_KINDS] as const;
+  private readonly mainPane = viewChild<ElementRef<HTMLElement>>("mainPane");
+  private readonly noteField = viewChild<ElementRef<HTMLTextAreaElement>>("noteField");
   readonly galleryMode = signal<PeopleGalleryMode>("large");
   readonly relationKindFilter = signal<RelationKind | "">("");
   /** Signal-backed so `@if (panel === "create")` and `browsing` stay in sync after Add person. */
@@ -281,6 +290,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   set panel(value: Panel) {
     this.panelState.set(value);
+    this.mainPane()?.nativeElement.scrollTo(0, 0);
   }
   fact: FactSurface = "none";
   cardSection: CardSection = "about";
@@ -306,8 +316,19 @@ export class AppComponent implements OnInit, OnDestroy {
   mapFocus: { latitude: number; longitude: number; zoom?: number } | null = null;
   mapAssignSlug = "";
   draft = blankDraft();
-  noteTitle = "";
-  noteBody = "";
+  private readonly quickNotes = new Map<string, { title: string; body: string }>();
+  private draftKey(slug: string) { return JSON.stringify([this.people.bundleRoot(), slug]); }
+  savingNote = false;
+  savingPerson = false;
+
+  quickNote(slug: string) {
+    let draft = this.quickNotes.get(this.draftKey(slug));
+    if (!draft) {
+      draft = { title: "", body: "" };
+      this.quickNotes.set(this.draftKey(slug), draft);
+    }
+    return draft;
+  }
   socialNetwork = "";
   socialHandle = "";
   socialUrl = "";
@@ -347,6 +368,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly dismissedMerges = signal<string[]>([]);
   readonly droppedCommitments = signal<string[]>([]);
   checkedSuggestionIds = new Set<string>();
+  suggestionTask: "ask" | "research" | "saving" | null = null;
   /** Delete/Reject: never write these ids, even if a leftover proposal is still stored. */
   readonly rejectedSuggestionIds = signal(new Set<string>());
   /** Suggest facts + Research mint two ids for the same sibling edge. One dismiss covers both. */
@@ -359,15 +381,15 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly canNavBack = signal(false);
   readonly canNavForward = signal(false);
 
+  readonly search = computed(() => searchPeople(this.people.people(), this.query(), this.relationKindFilter()));
+  readonly noteText = noteText;
+  readonly aboutText = aboutText;
   readonly filtered = computed(() =>
     sortPeople(
-      filterPeopleByRelation(this.people.people(), this.query(), this.relationKindFilter()),
+      this.search().matches,
       this.peopleSort.method(),
       this.peopleSort.lastOpened(),
     ),
-  );
-  readonly galleryPeople = computed(() =>
-    filterPeopleForGallery(this.people.people(), this.galleryQuery()),
   );
   readonly relationKinds = RELATION_KINDS;
 
@@ -511,6 +533,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   focusFind(): void {
+    this.closeMenu();
     this.peoplePane.openFilter();
     this.focusSoon(() => {
       const input = this.findInput()?.nativeElement;
@@ -652,6 +675,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.researchRequestedWithoutProvider = false;
     this.resetLocationDraft(person);
     await this.people.select(person.slug);
+    if (this.people.selected()?.slug !== person.slug) return;
     if (this.follow.suggestionsFor(person.slug).length) {
       this.fact = "suggest";
       this.checkAllVisibleSuggestions();
@@ -692,11 +716,14 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   openPeople(): void {
+    if (this.browsing() || (this.empty() && this.panel === "none" && !this.people.selectedPlace())) {
+      this.menuOpen = false;
+      return;
+    }
     this.recordView(snapshotView({ panel: "people" }));
     this.menuOpen = false;
     this.panel = "people";
     this.fact = "none";
-    this.galleryQuery.set("");
     this.people.selected.set(null);
     this.people.selectedPlace.set(null);
   }
@@ -916,6 +943,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.fact = "none";
     this.nameProposal = null;
     this.people.selected.set(null);
+    this.people.selectedPlace.set(null);
+    this.cardSection = "about";
+    this.tagDraft = "";
+    this.addingRelation = this.addingSocial = this.addingPlaceLink = false;
     this.resetLocationDraft(null);
     this.cdr.detectChanges();
     const name = this.nameField()?.nativeElement;
@@ -947,11 +978,13 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   async saveDraft(): Promise<void> {
-    if (!this.draft.title.trim()) return;
+    if (this.savingPerson || !this.draft.title.trim()) return;
+    this.savingPerson = true;
     this.actionError = null;
     try {
       if (this.panel === "create") {
         await this.people.createPerson({ ...this.draft });
+        this.clearFilters();
       } else if (this.panel === "edit" && this.people.selected()) {
         await this.people.updatePerson(this.people.selected()!.slug, { ...this.draft });
       }
@@ -961,30 +994,18 @@ export class AppComponent implements OnInit, OnDestroy {
       this.offerMergeIfNeeded(true);
     } catch (err) {
       this.actionError = err instanceof Error ? err.message : "Could not save this person.";
+    } finally {
+      this.savingPerson = false;
     }
   }
 
   setFact(next: FactSurface): void {
     this.fact = this.fact === next ? "none" : next;
     this.notice = null;
+    if (this.fact === "note") this.focusSoon(() => this.noteField()?.nativeElement);
     if (this.fact === "pin") {
       this.resetLocationDraft(this.people.selected());
     }
-  }
-
-  /** View only. Accept remains the only OKF write for new facts. */
-  openTimeline(): void {
-    timelineOpenWrites();
-    this.fact = this.fact === "timeline" ? "none" : "timeline";
-    this.selectCardSection("timeline");
-    this.notice = null;
-  }
-
-  openCardCommitments(): void {
-    commitmentsOpenWrites();
-    this.fact = this.fact === "commitments" ? "none" : "commitments";
-    this.selectCardSection("commitments");
-    this.notice = null;
   }
 
   selectCardSection(section: CardSection): void {
@@ -1061,13 +1082,26 @@ export class AppComponent implements OnInit, OnDestroy {
 
   async addNote(): Promise<void> {
     const person = this.people.selected();
-    const body = this.noteBody.trim();
-    if (!person || !body) return;
-    const title = this.noteTitle.trim() || body.split(/\n/)[0].slice(0, 48);
-    await this.people.addNote(person.slug, title, body);
-    this.noteTitle = "";
-    this.noteBody = "";
-    this.selectCardSection("about");
+    if (!person || this.savingNote) return;
+    const key = this.draftKey(person.slug);
+    const draft = this.quickNote(person.slug);
+    const body = draft.body.trim();
+    if (!body) return;
+    const title = draft.title.trim() || body.split(/\n/)[0].slice(0, 48);
+    this.savingNote = true;
+    this.actionError = null;
+    try {
+      await this.people.addNote(person.slug, title, body);
+      this.quickNotes.delete(key);
+      if (this.people.selected()?.slug === person.slug && this.fact === "note") {
+        this.selectCardSection("about");
+        this.fact = "none";
+      }
+    } catch (err) {
+      this.actionError = err instanceof Error ? err.message : "Could not save this note.";
+    } finally {
+      this.savingNote = false;
+    }
   }
 
   relationOthers(slug: string): Array<{ slug: string; title: string }> {
@@ -1091,12 +1125,46 @@ export class AppComponent implements OnInit, OnDestroy {
     this.relationKindFilter.set(kind);
   }
 
-  onRelationKindFilterChange(value: unknown): void {
-    if (value === "family" || value === "business" || value === "other") {
-      this.relationKindFilter.set(value);
-      return;
-    }
+  clearFilters(): void {
+    this.query.set("");
     this.relationKindFilter.set("");
+  }
+
+  dismissNarrowPane(event: MouseEvent): void {
+    if (event.target instanceof Element && event.target.closest("button:not(.group-title)") &&
+        !this.peoplePane.collapsed() && matchMedia("(max-width: 660px)").matches) {
+      void this.peoplePane.setCollapsed(true);
+    }
+  }
+
+  onPersonListKey(event: KeyboardEvent): void {
+    if (!(event.target instanceof HTMLElement) || !event.target.matches("[data-person-row]")) return;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const next = event.key === "ArrowUp" ? event.target.previousElementSibling : event.target.nextElementSibling;
+    if (next instanceof HTMLElement && next.matches("[data-person-row]")) next.focus();
+    else if (event.key === "ArrowUp") this.focusFind();
+  }
+
+  onFindKey(event: KeyboardEvent): void {
+    if (event.isComposing) return;
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      this.clearFilters();
+      this.peoplePane.closeFilter();
+      (event.target as HTMLInputElement).blur();
+    } else if (event.key === "Enter" && this.query().trim()) {
+      const first = this.filtered()[0];
+      if (first) {
+        this.peoplePane.closeFilter();
+        (event.target as HTMLInputElement).blur();
+        if (!this.peoplePane.collapsed() && matchMedia("(max-width: 660px)").matches) void this.peoplePane.setCollapsed(true);
+        void this.open(first);
+      }
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      document.querySelector<HTMLElement>("[data-person-row]")?.focus();
+    }
   }
 
   peopleSortLabel(method: PeopleSortMethod): string {
@@ -1112,11 +1180,10 @@ export class AppComponent implements OnInit, OnDestroy {
     void this.theme.set(normalizeThemePreference(preference));
   }
 
-  knownPersonTags(): string[] {
-    return existingTags(this.people.people());
-  }
+  readonly knownPersonTags = computed(() => existingTags(this.people.people()));
 
   tagSuggestionsFor(person: PersonView): string[] {
+    if (!this.tagDraft) return [];
     return suggestTags(this.knownPersonTags(), this.tagDraft, person.tags);
   }
 
@@ -1516,39 +1583,30 @@ export class AppComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  async ask(): Promise<void> {
+  async requestSuggestions(source: "ask" | "research"): Promise<void> {
     const person = this.people.selected();
+    if (!person || this.suggestionTask || this.providers.busy()) return;
     this.fact = "suggest";
     this.notice = null;
-    if (this.gateWithoutProvider("Connect Grok in Menu → Providers first.")) {
-      return;
-    }
-    if (person) {
-      this.clearRejectedSuggestions();
-      await this.providers.suggest(person, this.relationOthers(person.slug));
+    if (this.gateWithoutProvider("Connect Grok in Menu → Providers first.")) return;
+
+    this.suggestionTask = source;
+    this.clearRejectedSuggestions();
+    try {
+      const others = this.relationOthers(person.slug);
+      if (source === "ask") await this.providers.suggest(person, others);
+      else await this.providers.research(person, others);
       await this.follow.storeResearch(person.slug, this.providers.suggestions(), {
-        source: "ask",
+        source,
         prompt: this.providers.lastPrompt() ?? undefined,
       });
-      this.checkAllVisibleSuggestions();
+      if (this.people.selected()?.slug !== person.slug) this.providers.clearSuggestions();
+      else if (this.panel === "none") this.checkAllVisibleSuggestions();
+    } catch (error) {
+      this.actionError = error instanceof Error ? error.message : "Could not load suggestions.";
+    } finally {
+      this.suggestionTask = null;
     }
-  }
-
-  async research(): Promise<void> {
-    const person = this.people.selected();
-    this.fact = "suggest";
-    this.notice = null;
-    if (this.gateWithoutProvider("Connect Grok in Menu → Providers first.")) {
-      return;
-    }
-    if (!person) return;
-    this.clearRejectedSuggestions();
-    await this.providers.research(person, this.relationOthers(person.slug));
-    await this.follow.storeResearch(person.slug, this.providers.suggestions(), {
-      source: "research",
-      prompt: this.providers.lastPrompt() ?? undefined,
-    });
-    this.checkAllVisibleSuggestions();
   }
 
   /** Research from Add person only. The left-pane field is a local filter. */
@@ -1869,6 +1927,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.actionError = null;
     try {
       await this.people.deletePerson(person.slug);
+      this.quickNotes.delete(this.draftKey(person.slug));
       await this.follow.forgetSlug(person.slug);
       await this.self.forget(person.slug);
       await this.peopleSort.forget(person.slug);
@@ -1914,6 +1973,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   async acceptCheckedSuggestions(): Promise<void> {
+    const slug = this.people.selected()?.slug;
+    if (!slug || this.suggestionTask) return;
     const rejectedIds = this.rejectedSuggestionIds();
     const rejectedKeys = this.rejectedRelationKeys();
     const selected = this.visibleSuggestions().filter((item) => {
@@ -1921,8 +1982,16 @@ export class AppComponent implements OnInit, OnDestroy {
       const key = relationOfferKey(item);
       return !key || !rejectedKeys.has(key);
     });
-    for (const item of selected) {
-      await this.accept(item);
+    this.suggestionTask = "saving";
+    try {
+      for (const item of selected) {
+        if (this.people.selected()?.slug !== slug) break;
+        await this.accept(item);
+      }
+    } catch (error) {
+      this.actionError = error instanceof Error ? error.message : "Could not save suggestions.";
+    } finally {
+      this.suggestionTask = null;
     }
   }
 
@@ -2704,15 +2773,10 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  hasAbout(person: PersonView): boolean {
-    const body = person.body.trim();
-    if (!body) return false;
-    return body !== `# About\n\nNotes and social links for ${person.title} live beside this document.`;
-  }
-
   personCue(person: PersonView): string {
     const bits: string[] = [];
-    if (person.description) bits.push(person.description);
+    const detail = this.search().details.get(person.slug) || person.description;
+    if (detail) bits.push(detail);
     if (this.self.isSelf(person.slug)) bits.push("This is me");
     if (this.follow.followFor(person.slug)) bits.push("Followed");
     const related = relationCue(person);

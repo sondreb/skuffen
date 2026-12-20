@@ -217,9 +217,11 @@ npm run test:graph
 
 ## People gallery
 
-**People** in the top bar (and Menu → People) is a full-content-area view of everyone as large profile thumbs (local OKF `data:` / `blob:` bytes, initials if there is no photo). Little metadata on the tiles — a quiet name caption, no relations or fields. Two layouts: large thumbs and a denser mosaic. Switching modes and filtering animate the set (fade / scale / layout), including when `#tag` tokens match tags from the people-tag model. Opening a card from People, then People on that card, returns to this view — not Home. Back/forward next to the logo walk in-app history only (never the people-graph). The logo / name opens Menu.
+Skuffen opens **People** when you have saved contacts. Switch between cards and a compact list. Both layouts share the sidebar’s search, sort order and relationship filters. Select a person to see notes and connections. Use **People** to return to the filtered directory.
 
-Filter is name text, plus `#tag` once tags exist on the person. Example: `#family` leaves everyone else. Click a thumb to open that card. Works with the collapsed photo-strip sidebar.
+Press **/** or **Ctrl/Cmd+K** to search names, contact details, notes, places, relationships, social links and file details. Combine text with tags, such as `library #friends`. Press **Enter** to open the first match or **Esc** to clear the filters.
+
+On a profile, choose **Note** and press **Ctrl/Cmd+Enter** to save. Unfinished notes stay in memory for each person until you close or reload the app.
 
 **People stay on this machine.** There is no Skuffen people backend and no people-graph upload. Photos are never loaded over `http(s)` for this view. No scoring, ranking, or friend-heat. An empty graph is a local empty state — Skuffen does not fetch people from the network.
 
@@ -288,7 +290,7 @@ npm run test:capture
 
 ## Reconnect Shuffle
 
-Menu → **Reconnect Shuffle** (or Shuffle on the people list) suggests up to two people a day from last notes, last accept, follow schedule, and recency **already on that card**. There is no cloud scoring of who matters, and no friend-ranker. The people-graph is not uploaded.
+Menu → **Reconnect Shuffle** (or Reconnect in the sidebar) suggests up to two people a day from last notes, last accept, follow schedule, and recency **already on that card**. There is no cloud scoring of who matters, and no friend-ranker. The people-graph is not uploaded.
 
 You pick one suggestion. An optional reconnect draft is assembled on this machine from that card only. Optional Grok/Gemini polish rewrites the draft for the picked person — never sibling cards. **Never auto-send.** Never auto-DM, never auto-email, never auto-post. **Accept** saves the draft as a note. Skip and Dismiss write nothing.
 

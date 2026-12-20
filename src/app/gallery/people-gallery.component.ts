@@ -11,6 +11,7 @@ import {
 } from "@angular/core";
 import type { PersonView } from "../models";
 import {
+  avatarHue,
   galleryInitials,
   galleryPhotoUrl,
   type PeopleGalleryMode,
@@ -21,6 +22,9 @@ type GalleryTile = {
   title: string;
   photoSrc: string | null;
   initials: string;
+  hue: number;
+  detail: string;
+  tags: string[];
 };
 
 type LeaveTile = GalleryTile & {
@@ -30,7 +34,7 @@ type LeaveTile = GalleryTile & {
   height: number;
 };
 
-const MOTION_MS = 320;
+const MOTION_MS = 180;
 const MOTION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 @Component({
@@ -51,16 +55,23 @@ const MOTION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
             [attr.data-people-gallery-thumb]="tile.slug"
             [attr.aria-label]="tile.title"
             (click)="openPerson.emit(tile.slug)"
-            (keydown.enter)="openPerson.emit(tile.slug)"
           >
-            <span class="gallery-thumb">
+            <span class="gallery-thumb" [style.--hue]="tile.hue">
               @if (tile.photoSrc) {
-                <img [src]="tile.photoSrc" alt="" />
+                <img loading="lazy" [src]="tile.photoSrc" alt="" />
               } @else {
                 <span class="gallery-initials">{{ tile.initials }}</span>
               }
             </span>
-            <span class="gallery-caption">{{ tile.title }}</span>
+            <span class="gallery-copy">
+              <span class="gallery-caption">{{ tile.title }}</span>
+              @if (tile.detail) { <span class="detail">{{ tile.detail }}</span> }
+            </span>
+            @if (tile.tags.length) {
+              <span class="tags">
+                @for (tag of tile.tags; track tag) { <span>{{ tag }}</span> }
+              </span>
+            }
           </button>
         }
       </div>
@@ -76,14 +87,22 @@ const MOTION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
           [style.width.px]="tile.width"
           [style.height.px]="tile.height"
         >
-          <span class="gallery-thumb">
+          <span class="gallery-thumb" [style.--hue]="tile.hue">
             @if (tile.photoSrc) {
-              <img [src]="tile.photoSrc" alt="" />
+              <img loading="lazy" [src]="tile.photoSrc" alt="" />
             } @else {
               <span class="gallery-initials">{{ tile.initials }}</span>
             }
           </span>
-          <span class="gallery-caption">{{ tile.title }}</span>
+          <span class="gallery-copy">
+              <span class="gallery-caption">{{ tile.title }}</span>
+              @if (tile.detail) { <span class="detail">{{ tile.detail }}</span> }
+            </span>
+            @if (tile.tags.length) {
+              <span class="tags">
+                @for (tag of tile.tags; track tag) { <span>{{ tag }}</span> }
+              </span>
+            }
         </button>
       }
     </div>
@@ -92,6 +111,7 @@ const MOTION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 })
 export class PeopleGalleryComponent implements OnChanges, OnDestroy {
   @Input() people: PersonView[] = [];
+  @Input() details: ReadonlyMap<string, string> = new Map();
   @Input() mode: PeopleGalleryMode = "large";
   @Input() selectedSlug: string | null = null;
   @Output() readonly openPerson = new EventEmitter<string>();
@@ -110,7 +130,7 @@ export class PeopleGalleryComponent implements OnChanges, OnDestroy {
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes["people"]) {
+    if (changes["people"] || changes["details"]) {
       this.reconcilePeople();
       return;
     }
@@ -131,7 +151,7 @@ export class PeopleGalleryComponent implements OnChanges, OnDestroy {
   private reconcilePeople(): void {
     const next = this.people.map((person) => this.toTile(person));
     const first = this.measure();
-    const prevSlugs = this.visible.map((tile) => tile.slug);
+    const prevSlugs = new Set(this.visible.map((tile) => tile.slug));
     const nextSlugs = next.map((tile) => tile.slug);
     const nextSet = new Set(nextSlugs);
     const reduced = this.reducedMotion();
@@ -154,7 +174,7 @@ export class PeopleGalleryComponent implements OnChanges, OnDestroy {
 
     this.visible = next;
     this.leaving = leaving;
-    this.entering = new Set(nextSlugs.filter((slug) => !prevSlugs.includes(slug)));
+    this.entering = new Set(nextSlugs.filter((slug) => !prevSlugs.has(slug)));
     this.cdr.detectChanges();
 
     requestAnimationFrame(() => {
@@ -170,11 +190,16 @@ export class PeopleGalleryComponent implements OnChanges, OnDestroy {
       title: person.title,
       photoSrc: galleryPhotoUrl(person),
       initials: galleryInitials(person.title),
+      hue: avatarHue(person.slug),
+      detail: this.details.get(person.slug) || person.description || person.email || person.location?.title || "",
+      tags: person.tags.slice(0, 3),
     };
   }
 
   private measure(): Map<string, DOMRect> {
     const map = new Map<string, DOMRect>();
+    // Avoid measuring an entire large directory on each keystroke.
+    if (this.visible.length > 200 || this.reducedMotion()) return map;
     const root = this.host.nativeElement;
     for (const el of root.querySelectorAll<HTMLElement>("[data-people-gallery-thumb]")) {
       if (el.classList.contains("is-leave")) continue;
